@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Weather & Calendar Station</title>
+    <title>Weather & Forecast Station</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         html, body {
@@ -20,6 +20,40 @@
             flex-direction: column;
             padding: 10px;
             gap: 10px;
+            position: relative;
+        }
+
+        /* Full-Screen Rain Veneer */
+        #rain-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 9999;
+            background-image:
+                repeating-linear-gradient(
+                    102deg,
+                    rgba(174, 214, 241, 0.22) 0px,
+                    rgba(174, 214, 241, 0.22) 2px,
+                    transparent 2px,
+                    transparent 28px
+                ),
+                repeating-linear-gradient(
+                    104deg,
+                    rgba(133, 193, 233, 0.14) 0px,
+                    rgba(133, 193, 233, 0.14) 1px,
+                    transparent 1px,
+                    transparent 44px
+                );
+            background-size: 320px 320px, 480px 480px;
+            animation: rainFall 0.45s linear infinite;
+        }
+        #rain-overlay.active {
+            display: block;
+        }
+        @keyframes rainFall {
+            0% { background-position: 0px 0px, 0px 0px; }
+            100% { background-position: -70px 320px, -100px 480px; }
         }
 
         /* Text Stroke / Outline Class */
@@ -31,7 +65,7 @@
         /* Top Header Row */
         .header-row {
             display: flex;
-            height: 12vh;
+            height: 13vh;
             gap: 10px;
             width: 100%;
         }
@@ -46,7 +80,7 @@
 
         /* Local Time Box */
         .time-box {
-            width: 18vw;
+            width: 17vw;
             flex-direction: column;
             justify-content: center;
             align-items: center;
@@ -69,7 +103,7 @@
             font-weight: 600;
         }
 
-        /* Hourly Forecast Box */
+        /* Hourly Forecast Box (5 Hours, +100% Time, +50% Temp) */
         .hourly-box {
             flex: 1;
             justify-content: space-around;
@@ -78,14 +112,27 @@
             display: flex;
             flex-direction: column;
             align-items: center;
+            line-height: 1.05;
         }
-        .hourly-time { font-size: 0.8vw; color: #8b949e; font-weight: 600; }
-        .hourly-temp { font-size: 1.4vw; font-weight: 800; }
-        .hourly-pop { font-size: 0.75vw; color: #58a6ff; font-weight: 700; }
+        .hourly-time {
+            font-size: 1.6vw;
+            color: #c9d1d9;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        .hourly-temp {
+            font-size: 2.1vw;
+            font-weight: 900;
+        }
+        .hourly-pop {
+            font-size: 0.95vw;
+            color: #58a6ff;
+            font-weight: 700;
+        }
 
         /* Local Temp Box */
         .local-temp-box {
-            width: 22vw;
+            width: 21vw;
             justify-content: center;
             align-items: center;
         }
@@ -115,12 +162,12 @@
             display: flex;
             gap: 10px;
             width: 100%;
-            height: 85vh;
+            height: 84vh;
         }
 
         /* Left Column */
         .left-side {
-            width: 63vw;
+            width: 61vw;
             display: flex;
             flex-direction: column;
             gap: 10px;
@@ -129,7 +176,7 @@
 
         /* Radar Map Box */
         .map-box {
-            height: 58vh;
+            height: 57vh;
             background: #161b22;
             border: 2px solid #30363d;
             border-radius: 8px;
@@ -150,7 +197,7 @@
 
         /* YouTube Live Stream Box */
         .youtube-box {
-            width: 22vw;
+            width: 19vw;
             background: #161b22;
             border: 2px solid #30363d;
             border-radius: 8px;
@@ -162,13 +209,13 @@
             border: none;
         }
 
-        /* Remote Temps Box (Anthem & Riyadh) */
+        /* Remote Temps Box (Anthem & Riyadh +50% Size) */
         .remote-box {
-            width: 20vw;
+            width: 25vw;
             background: #161b22;
             border: 2px solid #30363d;
             border-radius: 8px;
-            padding: 8px 12px;
+            padding: 6px 10px;
             display: flex;
             flex-direction: column;
             justify-content: space-around;
@@ -180,24 +227,25 @@
             letter-spacing: 0.5px;
             font-weight: 700;
             margin-bottom: 2px;
+            white-space: nowrap;
         }
         .remote-temp-container {
             display: flex;
             align-items: baseline;
-            gap: 4px;
+            gap: 5px;
         }
         .remote-primary {
-            font-size: 2.2vw;
+            font-size: 3.3vw;
             font-weight: 900;
             line-height: 1;
         }
         .remote-slash {
-            font-size: 1.6vw;
+            font-size: 2.2vw;
             color: #8b949e;
             font-weight: 700;
         }
         .remote-secondary {
-            font-size: 1.7vw;
+            font-size: 2.45vw;
             font-weight: 800;
             line-height: 1;
         }
@@ -215,9 +263,9 @@
             justify-content: space-evenly;
         }
         .compass {
-            width: 8.5vw;
-            height: 8.5vw;
-            border: 4px solid #58a6ff; /* High-contrast blue border */
+            width: 8vw;
+            height: 8vw;
+            border: 4px solid #58a6ff;
             border-radius: 50%;
             position: relative;
             display: flex;
@@ -228,14 +276,14 @@
             background: rgba(22, 27, 34, 0.8);
             box-shadow: 0 0 10px rgba(88, 166, 255, 0.2);
         }
-        .compass-n { position: absolute; top: 2px; font-size: 0.9vw; }
-        .compass-s { position: absolute; bottom: 2px; font-size: 0.9vw; }
-        .compass-w { position: absolute; left: 4px; font-size: 0.9vw; }
-        .compass-e { position: absolute; right: 4px; font-size: 0.9vw; }
-        
+        .compass-n { position: absolute; top: 2px; font-size: 0.85vw; }
+        .compass-s { position: absolute; bottom: 2px; font-size: 0.85vw; }
+        .compass-w { position: absolute; left: 4px; font-size: 0.85vw; }
+        .compass-e { position: absolute; right: 4px; font-size: 0.85vw; }
+
         .wind-arrow-wrapper {
-            width: 5vw;
-            height: 5vw;
+            width: 4.8vw;
+            height: 4.8vw;
             transition: transform 0.5s ease;
             display: flex;
             align-items: center;
@@ -248,33 +296,78 @@
             filter: drop-shadow(0px 0px 3px #000);
         }
 
-        .wind-text { 
-            font-size: 2.1vw; 
-            font-weight: 900; 
+        .wind-text {
+            font-size: 2vw;
+            font-weight: 900;
             line-height: 1;
+            white-space: nowrap;
         }
 
-        /* Right Column (Google Calendar) */
+        /* Right Column (5-Day Local Forecast) */
         .right-side {
-            width: 35vw;
+            flex: 1;
             height: 100%;
             background: #161b22;
             border: 2px solid #30363d;
             border-radius: 8px;
-            overflow: hidden;
-            position: relative;
+            padding: 8px 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
         }
-        .calendar-frame {
-            width: 80%;
-            height: 80%;
-            border: none;
-            filter: invert(90%) hue-rotate(180deg);
-            transform: scale(1.25);
-            transform-origin: 0 0;
+        .forecast-day-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #30363d;
+            padding: 4px 0;
+            flex: 1;
+        }
+        .forecast-day-row:last-child {
+            border-bottom: none;
+        }
+        .forecast-day-info {
+            display: flex;
+            flex-direction: column;
+            min-width: 7.5vw;
+        }
+        .forecast-day-name {
+            font-size: 1.5vw;
+            font-weight: 800;
+            color: #f0f6fc;
+            line-height: 1.1;
+        }
+        .forecast-meta {
+            font-size: 1.15vw;
+            font-weight: 700;
+            color: #58a6ff;
+            line-height: 1.2;
+        }
+        .forecast-temps {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+        }
+        .forecast-real {
+            font-size: 3.1vw;
+            font-weight: 900;
+            line-height: 1;
+        }
+        .forecast-slash {
+            font-size: 2vw;
+            color: #8b949e;
+            font-weight: 700;
+        }
+        .forecast-feels {
+            font-size: 2.3vw;
+            font-weight: 800;
+            line-height: 1;
         }
     </style>
 </head>
 <body>
+
+    <div id="rain-overlay"></div>
 
     <!-- Top Header Row -->
     <div class="header-row">
@@ -336,9 +429,7 @@
                 </div>
             </div>
         </div>
-        <div class="right-side">
-            <iframe class="calendar-frame" src="https://calendar.google.com/calendar/embed?mode=AGENDA&showTitle=0&showNav=0&showDate=1&showPrint=0&showTabs=0&showCalendars=0&showTz=0&bgcolor=%23ffffff&src=tominsouthfl%40gmail.com&color=%23039BE5"></iframe>
-        </div>
+        <div class="right-side" id="five-day-forecast"></div>
     </div>
 
     <script>
@@ -367,7 +458,7 @@
             const minutes = String(now.getMinutes()).padStart(2, '0');
             const ampm = hours >= 12 ? 'PM' : 'AM';
             hours = hours % 12 || 12;
-            
+
             const clockEl = document.getElementById('clock');
             clockEl.textContent = `${hours}:${minutes} ${ampm}`;
             document.getElementById('date').textContent = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
@@ -394,9 +485,18 @@
         setInterval(updateClock, 1000);
         updateClock();
 
+        function updateRainVeneer(precipitation, weatherCode) {
+            const rainOverlay = document.getElementById('rain-overlay');
+            const isRaining = (precipitation && precipitation > 0) ||
+                (weatherCode >= 51 && weatherCode <= 67) ||
+                (weatherCode >= 80 && weatherCode <= 82) ||
+                (weatherCode >= 95 && weatherCode <= 99);
+            rainOverlay.classList.toggle('active', Boolean(isRaining));
+        }
+
         async function fetchWeather() {
             try {
-                const localRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${LOCAL_LAT}&longitude=${LOCAL_LON}&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,precipitation_probability&daily=sunrise,sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`);
+                const localRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${LOCAL_LAT}&longitude=${LOCAL_LON}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,precipitation_probability,relative_humidity_2m&daily=temperature_2m_max,apparent_temperature_max,precipitation_probability_max,relative_humidity_2m_mean,sunrise,sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`);
                 const localData = await localRes.json();
 
                 if (localData.daily && localData.daily.sunrise && localData.daily.sunset) {
@@ -405,16 +505,18 @@
                     updateClock();
                 }
 
+                updateRainVeneer(localData.current.precipitation, localData.current.weather_code);
+
                 // Local Main Temp and Heat Index
                 const lTemp = Math.round(localData.current.temperature_2m);
                 const lApparent = Math.round(localData.current.apparent_temperature);
-                
+
                 const mainEl = document.getElementById('local-temp-main');
                 const heatEl = document.getElementById('local-temp-heat');
-                
+
                 mainEl.textContent = `${lTemp}°`;
                 mainEl.style.color = getDynamicColor(lTemp);
-                
+
                 heatEl.textContent = `${lApparent}°`;
                 heatEl.style.color = getDynamicColor(lApparent);
 
@@ -428,13 +530,15 @@
                 windEl.style.color = getDynamicColor(wSpeed);
                 document.getElementById('wind-arrow-wrapper').style.transform = `rotate(${wDir}deg)`;
 
-                // Hourly Forecast
+                // Hourly Forecast (5 Hours Ahead)
                 const hourlyContainer = document.getElementById('hourly-forecast');
                 hourlyContainer.innerHTML = '';
-                const currentHour = new Date().getHours();
+                const nowMs = Date.now();
+                let startIdx = localData.hourly.time.findIndex(t => new Date(t).getTime() >= nowMs);
+                if (startIdx < 0) startIdx = 0;
 
-                for (let i = 0; i < 6; i++) {
-                    const idx = currentHour + i;
+                for (let i = 0; i < 5; i++) {
+                    const idx = startIdx + i;
                     const timeStr = new Date(localData.hourly.time[idx]).toLocaleTimeString([], { hour: 'numeric' });
                     const hTemp = Math.round(localData.hourly.temperature_2m[idx]);
                     const hPop = localData.hourly.precipitation_probability[idx];
@@ -449,12 +553,40 @@
                     hourlyContainer.appendChild(item);
                 }
 
+                // 5-Day Local Forecast (Right Side)
+                const fiveDayContainer = document.getElementById('five-day-forecast');
+                fiveDayContainer.innerHTML = '';
+
+                for (let d = 0; d < 5; d++) {
+                    const dateObj = new Date(localData.daily.time[d] + 'T12:00:00');
+                    const dayName = d === 0 ? 'Today' : dateObj.toLocaleDateString('en-US', { weekday: 'short' });
+                    const realTemp = Math.round(localData.daily.temperature_2m_max[d]);
+                    const feelsTemp = Math.round(localData.daily.apparent_temperature_max[d]);
+                    const rainProb = localData.daily.precipitation_probability_max[d];
+                    const humidity = localData.daily.relative_humidity_2m_mean ? Math.round(localData.daily.relative_humidity_2m_mean[d]) : '--';
+
+                    const dayRow = document.createElement('div');
+                    dayRow.className = 'forecast-day-row';
+                    dayRow.innerHTML = `
+                        <div class="forecast-day-info">
+                            <div class="forecast-day-name">${dayName}</div>
+                            <div class="forecast-meta">💧 ${rainProb}% · 💦 ${humidity}%</div>
+                        </div>
+                        <div class="forecast-temps">
+                            <span class="forecast-real outlined-num" style="color: ${getDynamicColor(realTemp)}">${realTemp}°</span>
+                            <span class="forecast-slash">/</span>
+                            <span class="forecast-feels outlined-num" style="color: ${getDynamicColor(feelsTemp)}">${feelsTemp}°</span>
+                        </div>
+                    `;
+                    fiveDayContainer.appendChild(dayRow);
+                }
+
                 // Anthem Temp
                 const anthemRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ANTHEM_LAT}&longitude=${ANTHEM_LON}&current=temperature_2m,apparent_temperature&temperature_unit=fahrenheit&timezone=auto`);
                 const anthemData = await anthemRes.json();
                 const aTemp = Math.round(anthemData.current.temperature_2m);
                 const aApparent = Math.round(anthemData.current.apparent_temperature);
-                
+
                 const aMain = document.getElementById('anthem-temp-main');
                 const aHeat = document.getElementById('anthem-temp-heat');
                 aMain.textContent = `${aTemp}°`;
@@ -467,7 +599,7 @@
                 const riyadhData = await riyadhRes.json();
                 const rTemp = Math.round(riyadhData.current.temperature_2m);
                 const rApparent = Math.round(riyadhData.current.apparent_temperature);
-                
+
                 const rMain = document.getElementById('riyadh-temp-main');
                 const rHeat = document.getElementById('riyadh-temp-heat');
                 rMain.textContent = `${rTemp}°`;
