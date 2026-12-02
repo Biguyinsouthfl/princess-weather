@@ -23,37 +23,18 @@
             position: relative;
         }
 
-        /* Full-Screen Rain Veneer */
+        /* Full-Screen Multi-Layer Rain Canvas */
         #rain-overlay {
             display: none;
             position: fixed;
             inset: 0;
+            width: 100vw;
+            height: 100vh;
             pointer-events: none;
             z-index: 9999;
-            background-image:
-                repeating-linear-gradient(
-                    102deg,
-                    rgba(174, 214, 241, 0.22) 0px,
-                    rgba(174, 214, 241, 0.22) 2px,
-                    transparent 2px,
-                    transparent 28px
-                ),
-                repeating-linear-gradient(
-                    104deg,
-                    rgba(133, 193, 233, 0.14) 0px,
-                    rgba(133, 193, 233, 0.14) 1px,
-                    transparent 1px,
-                    transparent 44px
-                );
-            background-size: 320px 320px, 480px 480px;
-            animation: rainFall 0.45s linear infinite;
         }
         #rain-overlay.active {
             display: block;
-        }
-        @keyframes rainFall {
-            0% { background-position: 0px 0px, 0px 0px; }
-            100% { background-position: -70px 320px, -100px 480px; }
         }
 
         /* Text Stroke / Outline Class */
@@ -367,7 +348,7 @@
 </head>
 <body>
 
-    <div id="rain-overlay"></div>
+    <canvas id="rain-overlay"></canvas>
 
     <!-- Top Header Row -->
     <div class="header-row">
@@ -485,13 +466,170 @@
         setInterval(updateClock, 1000);
         updateClock();
 
-        function updateRainVeneer(precipitation, weatherCode) {
-            const rainOverlay = document.getElementById('rain-overlay');
-            const isRaining = (precipitation && precipitation > 0) ||
-                (weatherCode >= 51 && weatherCode <= 67) ||
-                (weatherCode >= 80 && weatherCode <= 82) ||
-                (weatherCode >= 95 && weatherCode <= 99);
-            rainOverlay.classList.toggle('active', Boolean(isRaining));
+        // Multi-Layer Depth & Angle Rain Engine
+        const rainCanvas = document.getElementById('rain-overlay');
+        const rainCtx = rainCanvas.getContext('2d');
+        let rainAnimId = null;
+        let rainDrops = [];
+        let rainActive = false;
+        let rainIntensity = 0; // 0.0 to 1.0 mapped from 80%..100%
+
+        // 3 depth layers: background (faded, angled more), midground, foreground (crisp, steeper)
+        const RAIN_LAYERS = [
+            {
+                name: 'background',
+                baseCount: 55,
+                angleDeg: 17,
+                angleJitter: 1.5,
+                speedMin: 340,
+                speedMax: 460,
+                lenMin: 12,
+                lenMax: 20,
+                width: 1.0,
+                alphaMin: 0.07,
+                alphaMax: 0.14,
+                color: '155, 200, 235'
+            },
+            {
+                name: 'midground',
+                baseCount: 40,
+                angleDeg: 13,
+                angleJitter: 1.2,
+                speedMin: 560,
+                speedMax: 740,
+                lenMin: 20,
+                lenMax: 32,
+                width: 1.4,
+                alphaMin: 0.15,
+                alphaMax: 0.25,
+                color: '174, 214, 241'
+            },
+            {
+                name: 'foreground',
+                baseCount: 28,
+                angleDeg: 9,
+                angleJitter: 0.9,
+                speedMin: 860,
+                speedMax: 1120,
+                lenMin: 30,
+                lenMax: 48,
+                width: 2.0,
+                alphaMin: 0.28,
+                alphaMax: 0.44,
+                color: '214, 236, 252'
+            }
+        ];
+
+        function resizeRainCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            rainCanvas.width = Math.floor(window.innerWidth * dpr);
+            rainCanvas.height = Math.floor(window.innerHeight * dpr);
+            rainCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', () => {
+            resizeRainCanvas();
+            if (rainActive) buildRainDrops();
+        });
+        resizeRainCanvas();
+
+        function createDrop(layer, randomY = true) {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const angleRad = ((layer.angleDeg + (Math.random() * 2 - 1) * layer.angleJitter) * Math.PI) / 180;
+            const speedScale = 0.85 + rainIntensity * 0.3;
+            const speed = (layer.speedMin + Math.random() * (layer.speedMax - layer.speedMin)) * speedScale;
+            const length = layer.lenMin + Math.random() * (layer.lenMax - layer.lenMin);
+            const alphaBoost = 0.8 + rainIntensity * 0.35;
+            const alpha = Math.min(0.6, (layer.alphaMin + Math.random() * (layer.alphaMax - layer.alphaMin)) * alphaBoost);
+
+            return {
+                x: Math.random() * (w + 260) - 60,
+                y: randomY ? Math.random() * h : -length - Math.random() * 120,
+                vx: -Math.sin(angleRad) * speed,
+                vy: Math.cos(angleRad) * speed,
+                dx: -Math.sin(angleRad) * length,
+                dy: Math.cos(angleRad) * length,
+                width: layer.width,
+                alpha,
+                color: layer.color
+            };
+        }
+
+        function buildRainDrops() {
+            rainDrops = [];
+            const densityScale = 0.75 + rainIntensity * 0.5;
+            for (const layer of RAIN_LAYERS) {
+                const count = Math.round(layer.baseCount * densityScale);
+                for (let i = 0; i < count; i++) {
+                    rainDrops.push(createDrop(layer, true));
+                }
+            }
+        }
+
+        let lastFrameTime = 0;
+        function renderRainFrame(timestamp) {
+            if (!rainActive) return;
+
+            if (!lastFrameTime) lastFrameTime = timestamp;
+            const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
+            lastFrameTime = timestamp;
+
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            rainCtx.clearRect(0, 0, w, h);
+            rainCtx.lineCap = 'round';
+
+            for (let i = 0; i < rainDrops.length; i++) {
+                const d = rainDrops[i];
+                d.x += d.vx * dt;
+                d.y += d.vy * dt;
+
+                if (d.y > h + 40 || d.x < -120) {
+                    d.x = Math.random() * (w + 260) - 40;
+                    d.y = -Math.abs(d.dy) - Math.random() * 60;
+                }
+
+                const grad = rainCtx.createLinearGradient(d.x, d.y, d.x + d.dx, d.y + d.dy);
+                grad.addColorStop(0, `rgba(${d.color}, 0)`);
+                grad.addColorStop(0.55, `rgba(${d.color}, ${d.alpha})`);
+                grad.addColorStop(1, `rgba(${d.color}, ${d.alpha * 0.25})`);
+
+                rainCtx.strokeStyle = grad;
+                rainCtx.lineWidth = d.width;
+                rainCtx.beginPath();
+                rainCtx.moveTo(d.x, d.y);
+                rainCtx.lineTo(d.x + d.dx, d.y + d.dy);
+                rainCtx.stroke();
+            }
+
+            rainAnimId = requestAnimationFrame(renderRainFrame);
+        }
+
+        function updateRainVeneer(nextHourPop) {
+            const shouldActivate = typeof nextHourPop === 'number' && nextHourPop >= 80;
+            if (!shouldActivate) {
+                rainActive = false;
+                rainCanvas.classList.remove('active');
+                if (rainAnimId) {
+                    cancelAnimationFrame(rainAnimId);
+                    rainAnimId = null;
+                }
+                rainCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+                return;
+            }
+
+            const clampedPop = Math.min(100, Math.max(80, nextHourPop));
+            rainIntensity = (clampedPop - 80) / 20; // 0 at 80%, 1 at 100%
+
+            if (!rainActive) {
+                rainActive = true;
+                rainCanvas.classList.add('active');
+                buildRainDrops();
+                lastFrameTime = 0;
+                rainAnimId = requestAnimationFrame(renderRainFrame);
+            } else {
+                buildRainDrops();
+            }
         }
 
         async function fetchWeather() {
@@ -505,7 +643,14 @@
                     updateClock();
                 }
 
-                updateRainVeneer(localData.current.precipitation, localData.current.weather_code);
+                // Locate current and next hour indices
+                const nowMs = Date.now();
+                let startIdx = localData.hourly.time.findIndex(t => new Date(t).getTime() >= nowMs);
+                if (startIdx < 0) startIdx = 0;
+
+                const nextHourIdx = Math.min(startIdx + 1, localData.hourly.precipitation_probability.length - 1);
+                const nextHourPop = localData.hourly.precipitation_probability[nextHourIdx];
+                updateRainVeneer(nextHourPop);
 
                 // Local Main Temp and Heat Index
                 const lTemp = Math.round(localData.current.temperature_2m);
@@ -533,9 +678,6 @@
                 // Hourly Forecast (5 Hours Ahead)
                 const hourlyContainer = document.getElementById('hourly-forecast');
                 hourlyContainer.innerHTML = '';
-                const nowMs = Date.now();
-                let startIdx = localData.hourly.time.findIndex(t => new Date(t).getTime() >= nowMs);
-                if (startIdx < 0) startIdx = 0;
 
                 for (let i = 0; i < 5; i++) {
                     const idx = startIdx + i;
