@@ -23,18 +23,77 @@
             position: relative;
         }
 
-        /* Full-Screen Multi-Layer Rain Canvas */
+        /* Full-Screen Staggered Rain Veneer */
         #rain-overlay {
             display: none;
             position: fixed;
             inset: 0;
-            width: 100vw;
-            height: 100vh;
             pointer-events: none;
             z-index: 9999;
+            background-image:
+                radial-gradient(1.5px 18px at 24px 36px, rgba(174, 214, 241, 0.42), transparent),
+                radial-gradient(1px 11px at 92px 118px, rgba(133, 193, 233, 0.34), transparent),
+                radial-gradient(1.5px 22px at 156px 74px, rgba(174, 214, 241, 0.38), transparent),
+                radial-gradient(1px 14px at 54px 195px, rgba(214, 234, 248, 0.30), transparent),
+                radial-gradient(1.5px 16px at 138px 232px, rgba(133, 193, 233, 0.36), transparent);
+            background-size: 190px 260px, 230px 310px, 270px 340px, 210px 290px, 250px 330px;
+            transform: skewX(-14deg) scale(1.12);
+            animation: rainFall 0.95s linear infinite;
         }
         #rain-overlay.active {
             display: block;
+        }
+        @keyframes rainFall {
+            0% { background-position: 0px 0px, 40px 20px, 80px 50px, 15px 90px, 110px 10px; }
+            100% { background-position: 0px 260px, 40px 330px, 80px 390px, 15px 380px, 110px 340px; }
+        }
+
+        /* Overhead Aircraft & Goodyear Blimp Flyover Layer */
+        #flyover-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10000;
+            overflow: hidden;
+        }
+        .flyover-craft {
+            position: absolute;
+            top: 15vh;
+            left: 0;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            will-change: transform;
+            filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.75));
+        }
+        .flyover-craft.facing-left {
+            flex-direction: row-reverse;
+        }
+        .flyover-craft.facing-left .craft-art {
+            transform: scaleX(-1);
+        }
+        .craft-art {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .craft-note {
+            background-color: #ffffff;
+            color: #111111;
+            border: 3px solid #111111;
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 1.45vw;
+            font-weight: 900;
+            line-height: 1.15;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+        }
+        .craft-note.blimp-note {
+            background-color: #ffd400;
+            border-color: #0033a0;
+            color: #001f66;
         }
 
         /* Text Stroke / Outline Class */
@@ -310,37 +369,79 @@
         .forecast-day-info {
             display: flex;
             flex-direction: column;
-            min-width: 7.5vw;
+            justify-content: center;
+            min-width: 8vw;
         }
         .forecast-day-name {
-            font-size: 1.5vw;
+            font-size: 1.55vw;
             font-weight: 800;
             color: #f0f6fc;
+            line-height: 1.05;
+        }
+        .forecast-rain {
+            font-size: 2.2vw;
+            font-weight: 900;
+            color: #58a6ff;
+            line-height: 1.1;
+            margin-top: 2px;
+        }
+        .forecast-humidity {
+            font-size: 1.05vw;
+            font-weight: 700;
+            color: #8b949e;
             line-height: 1.1;
         }
-        .forecast-meta {
-            font-size: 1.15vw;
-            font-weight: 700;
-            color: #58a6ff;
-            line-height: 1.2;
+        .forecast-temps-stack {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 2px;
         }
         .forecast-temps {
             display: flex;
             align-items: baseline;
-            gap: 6px;
+            gap: 5px;
         }
         .forecast-real {
-            font-size: 3.1vw;
+            font-size: 2.85vw;
             font-weight: 900;
             line-height: 1;
         }
         .forecast-slash {
-            font-size: 2vw;
+            font-size: 1.8vw;
             color: #8b949e;
             font-weight: 700;
         }
         .forecast-feels {
-            font-size: 2.3vw;
+            font-size: 2.15vw;
+            font-weight: 800;
+            line-height: 1;
+        }
+        .forecast-low-row {
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
+        }
+        .forecast-low-tag {
+            font-size: 0.95vw;
+            font-weight: 800;
+            color: #8b949e;
+            text-transform: uppercase;
+            margin-right: 2px;
+        }
+        .forecast-low-real {
+            font-size: 1.85vw;
+            font-weight: 900;
+            line-height: 1;
+        }
+        .forecast-low-slash {
+            font-size: 1.3vw;
+            color: #8b949e;
+            font-weight: 700;
+        }
+        .forecast-low-feels {
+            font-size: 1.45vw;
             font-weight: 800;
             line-height: 1;
         }
@@ -348,7 +449,8 @@
 </head>
 <body>
 
-    <canvas id="rain-overlay"></canvas>
+    <div id="rain-overlay"></div>
+    <div id="flyover-layer"></div>
 
     <!-- Top Header Row -->
     <div class="header-row">
@@ -423,6 +525,8 @@
 
         let sunriseTime = null;
         let sunsetTime = null;
+        let lastRainDetectedMs = 0;
+        const RAIN_HOLD_MS = 15 * 60 * 1000; // Keep rain active 15 mins after detection
 
         function getDynamicColor(value) {
             if (value <= 59) return '#ffffff';
@@ -466,175 +570,26 @@
         setInterval(updateClock, 1000);
         updateClock();
 
-        // Multi-Layer Depth & Angle Rain Engine
-        const rainCanvas = document.getElementById('rain-overlay');
-        const rainCtx = rainCanvas.getContext('2d');
-        let rainAnimId = null;
-        let rainDrops = [];
-        let rainActive = false;
-        let rainIntensity = 0; // 0.0 to 1.0 mapped from 80%..100%
+        function updateRainVeneer(precipitation, weatherCode, activeHourRainChance) {
+            const rainOverlay = document.getElementById('rain-overlay');
+            const now = Date.now();
+            const detectedNow = (precipitation && precipitation > 0) ||
+                (weatherCode >= 51 && weatherCode <= 67) ||
+                (weatherCode >= 80 && weatherCode <= 82) ||
+                (weatherCode >= 95 && weatherCode <= 99) ||
+                (typeof activeHourRainChance === 'number' && activeHourRainChance >= 55);
 
-        // 3 depth layers: background (faded, angled more), midground, foreground (crisp, steeper)
-        const RAIN_LAYERS = [
-            {
-                name: 'background',
-                baseCount: 55,
-                angleDeg: 17,
-                angleJitter: 1.5,
-                speedMin: 340,
-                speedMax: 460,
-                lenMin: 12,
-                lenMax: 20,
-                width: 1.0,
-                alphaMin: 0.07,
-                alphaMax: 0.14,
-                color: '155, 200, 235'
-            },
-            {
-                name: 'midground',
-                baseCount: 40,
-                angleDeg: 13,
-                angleJitter: 1.2,
-                speedMin: 560,
-                speedMax: 740,
-                lenMin: 20,
-                lenMax: 32,
-                width: 1.4,
-                alphaMin: 0.15,
-                alphaMax: 0.25,
-                color: '174, 214, 241'
-            },
-            {
-                name: 'foreground',
-                baseCount: 28,
-                angleDeg: 9,
-                angleJitter: 0.9,
-                speedMin: 860,
-                speedMax: 1120,
-                lenMin: 30,
-                lenMax: 48,
-                width: 2.0,
-                alphaMin: 0.28,
-                alphaMax: 0.44,
-                color: '214, 236, 252'
-            }
-        ];
-
-        function resizeRainCanvas() {
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            rainCanvas.width = Math.floor(window.innerWidth * dpr);
-            rainCanvas.height = Math.floor(window.innerHeight * dpr);
-            rainCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        }
-        window.addEventListener('resize', () => {
-            resizeRainCanvas();
-            if (rainActive) buildRainDrops();
-        });
-        resizeRainCanvas();
-
-        function createDrop(layer, randomY = true) {
-            const w = window.innerWidth;
-            const h = window.innerHeight;
-            const angleRad = ((layer.angleDeg + (Math.random() * 2 - 1) * layer.angleJitter) * Math.PI) / 180;
-            const speedScale = 0.85 + rainIntensity * 0.3;
-            const speed = (layer.speedMin + Math.random() * (layer.speedMax - layer.speedMin)) * speedScale;
-            const length = layer.lenMin + Math.random() * (layer.lenMax - layer.lenMin);
-            const alphaBoost = 0.8 + rainIntensity * 0.35;
-            const alpha = Math.min(0.6, (layer.alphaMin + Math.random() * (layer.alphaMax - layer.alphaMin)) * alphaBoost);
-
-            return {
-                x: Math.random() * (w + 260) - 60,
-                y: randomY ? Math.random() * h : -length - Math.random() * 120,
-                vx: -Math.sin(angleRad) * speed,
-                vy: Math.cos(angleRad) * speed,
-                dx: -Math.sin(angleRad) * length,
-                dy: Math.cos(angleRad) * length,
-                width: layer.width,
-                alpha,
-                color: layer.color
-            };
-        }
-
-        function buildRainDrops() {
-            rainDrops = [];
-            const densityScale = 0.75 + rainIntensity * 0.5;
-            for (const layer of RAIN_LAYERS) {
-                const count = Math.round(layer.baseCount * densityScale);
-                for (let i = 0; i < count; i++) {
-                    rainDrops.push(createDrop(layer, true));
-                }
-            }
-        }
-
-        let lastFrameTime = 0;
-        function renderRainFrame(timestamp) {
-            if (!rainActive) return;
-
-            if (!lastFrameTime) lastFrameTime = timestamp;
-            const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
-            lastFrameTime = timestamp;
-
-            const w = window.innerWidth;
-            const h = window.innerHeight;
-            rainCtx.clearRect(0, 0, w, h);
-            rainCtx.lineCap = 'round';
-
-            for (let i = 0; i < rainDrops.length; i++) {
-                const d = rainDrops[i];
-                d.x += d.vx * dt;
-                d.y += d.vy * dt;
-
-                if (d.y > h + 40 || d.x < -120) {
-                    d.x = Math.random() * (w + 260) - 40;
-                    d.y = -Math.abs(d.dy) - Math.random() * 60;
-                }
-
-                const grad = rainCtx.createLinearGradient(d.x, d.y, d.x + d.dx, d.y + d.dy);
-                grad.addColorStop(0, `rgba(${d.color}, 0)`);
-                grad.addColorStop(0.55, `rgba(${d.color}, ${d.alpha})`);
-                grad.addColorStop(1, `rgba(${d.color}, ${d.alpha * 0.25})`);
-
-                rainCtx.strokeStyle = grad;
-                rainCtx.lineWidth = d.width;
-                rainCtx.beginPath();
-                rainCtx.moveTo(d.x, d.y);
-                rainCtx.lineTo(d.x + d.dx, d.y + d.dy);
-                rainCtx.stroke();
+            if (detectedNow) {
+                lastRainDetectedMs = now;
             }
 
-            rainAnimId = requestAnimationFrame(renderRainFrame);
-        }
-
-        function updateRainVeneer(nextHourPop) {
-            const shouldActivate = typeof nextHourPop === 'number' && nextHourPop >= 80;
-            if (!shouldActivate) {
-                rainActive = false;
-                rainCanvas.classList.remove('active');
-                if (rainAnimId) {
-                    cancelAnimationFrame(rainAnimId);
-                    rainAnimId = null;
-                }
-                rainCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-                return;
-            }
-
-            const clampedPop = Math.min(100, Math.max(80, nextHourPop));
-            rainIntensity = (clampedPop - 80) / 20; // 0 at 80%, 1 at 100%
-
-            if (!rainActive) {
-                rainActive = true;
-                rainCanvas.classList.add('active');
-                buildRainDrops();
-                lastFrameTime = 0;
-                rainAnimId = requestAnimationFrame(renderRainFrame);
-            } else {
-                buildRainDrops();
-            }
+            const isRaining = detectedNow || (lastRainDetectedMs > 0 && (now - lastRainDetectedMs) <= RAIN_HOLD_MS);
+            rainOverlay.classList.toggle('active', Boolean(isRaining));
         }
 
         async function fetchWeather() {
             try {
-                const localRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${LOCAL_LAT}&longitude=${LOCAL_LON}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,precipitation_probability,relative_humidity_2m&daily=temperature_2m_max,apparent_temperature_max,precipitation_probability_max,relative_humidity_2m_mean,sunrise,sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`);
+                const localRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${LOCAL_LAT}&longitude=${LOCAL_LON}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,precipitation_probability,relative_humidity_2m&daily=temperature_2m_max,apparent_temperature_max,temperature_2m_min,apparent_temperature_min,precipitation_probability_max,relative_humidity_2m_mean,sunrise,sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`);
                 const localData = await localRes.json();
 
                 if (localData.daily && localData.daily.sunrise && localData.daily.sunset) {
@@ -643,14 +598,14 @@
                     updateClock();
                 }
 
-                // Locate current and next hour indices
+                // Locate upcoming hour slot and current hour in progress
                 const nowMs = Date.now();
                 let startIdx = localData.hourly.time.findIndex(t => new Date(t).getTime() >= nowMs);
                 if (startIdx < 0) startIdx = 0;
+                const currentHourIdx = Math.max(0, startIdx - 1);
+                const activeHourPop = localData.hourly.precipitation_probability[currentHourIdx];
 
-                const nextHourIdx = Math.min(startIdx + 1, localData.hourly.precipitation_probability.length - 1);
-                const nextHourPop = localData.hourly.precipitation_probability[nextHourIdx];
-                updateRainVeneer(nextHourPop);
+                updateRainVeneer(localData.current.precipitation, localData.current.weather_code, activeHourPop);
 
                 // Local Main Temp and Heat Index
                 const lTemp = Math.round(localData.current.temperature_2m);
@@ -695,15 +650,17 @@
                     hourlyContainer.appendChild(item);
                 }
 
-                // 5-Day Local Forecast (Right Side)
+                // 5-Day Local Forecast (Right Side: High/Feels-High + Low/Feels-Low + 2x Rain %)
                 const fiveDayContainer = document.getElementById('five-day-forecast');
                 fiveDayContainer.innerHTML = '';
 
                 for (let d = 0; d < 5; d++) {
                     const dateObj = new Date(localData.daily.time[d] + 'T12:00:00');
                     const dayName = d === 0 ? 'Today' : dateObj.toLocaleDateString('en-US', { weekday: 'short' });
-                    const realTemp = Math.round(localData.daily.temperature_2m_max[d]);
-                    const feelsTemp = Math.round(localData.daily.apparent_temperature_max[d]);
+                    const highReal = Math.round(localData.daily.temperature_2m_max[d]);
+                    const highFeels = Math.round(localData.daily.apparent_temperature_max[d]);
+                    const lowReal = Math.round(localData.daily.temperature_2m_min[d]);
+                    const lowFeels = Math.round(localData.daily.apparent_temperature_min[d]);
                     const rainProb = localData.daily.precipitation_probability_max[d];
                     const humidity = localData.daily.relative_humidity_2m_mean ? Math.round(localData.daily.relative_humidity_2m_mean[d]) : '--';
 
@@ -712,12 +669,21 @@
                     dayRow.innerHTML = `
                         <div class="forecast-day-info">
                             <div class="forecast-day-name">${dayName}</div>
-                            <div class="forecast-meta">💧 ${rainProb}% · 💦 ${humidity}%</div>
+                            <div class="forecast-rain">💧 ${rainProb}%</div>
+                            <div class="forecast-humidity">💦 ${humidity}%</div>
                         </div>
-                        <div class="forecast-temps">
-                            <span class="forecast-real outlined-num" style="color: ${getDynamicColor(realTemp)}">${realTemp}°</span>
-                            <span class="forecast-slash">/</span>
-                            <span class="forecast-feels outlined-num" style="color: ${getDynamicColor(feelsTemp)}">${feelsTemp}°</span>
+                        <div class="forecast-temps-stack">
+                            <div class="forecast-temps">
+                                <span class="forecast-real outlined-num" style="color: ${getDynamicColor(highReal)}">${highReal}°</span>
+                                <span class="forecast-slash">/</span>
+                                <span class="forecast-feels outlined-num" style="color: ${getDynamicColor(highFeels)}">${highFeels}°</span>
+                            </div>
+                            <div class="forecast-low-row">
+                                <span class="forecast-low-tag">Low</span>
+                                <span class="forecast-low-real outlined-num" style="color: ${getDynamicColor(lowReal)}">${lowReal}°</span>
+                                <span class="forecast-low-slash">/</span>
+                                <span class="forecast-low-feels outlined-num" style="color: ${getDynamicColor(lowFeels)}">${lowFeels}°</span>
+                            </div>
                         </div>
                     `;
                     fiveDayContainer.appendChild(dayRow);
@@ -756,6 +722,228 @@
 
         fetchWeather();
         setInterval(fetchWeather, 300000);
+
+        /* =========================================================
+           OVERHEAD AIRCRAFT & GOODYEAR BLIMP FLYOVER FEATURE
+           ========================================================= */
+        const PLANE_RADIUS_NM = 7.5;      // Wider radius to catch FLL/BCT/PBI approach corridors
+        const BLIMP_RADIUS_NM = 8.0;      // 8 NM radius for Goodyear Blimp
+        const MAX_PLANE_ALT_FT = 18000;   // Higher altitude cap to catch climbing/descending jets
+        const SEEN_TTL_MS = 20 * 60 * 1000;
+        const COOLDOWN_MS = 2 * 60 * 1000; // Shorter 2-minute cooldown between flyovers
+        const GOODYEAR_TAILS = new Set(['N1A', 'N2A', 'N3A']);
+
+        const seenAircraft = new Map();
+        let lastPlaneBannerTime = 0;
+        let isBannerAnimating = false;
+        const bannerQueue = [];
+
+        function haversineNm(lat1, lon1, lat2, lon2) {
+            const toRad = d => (d * Math.PI) / 180;
+            const R_NM = 3440.065;
+            const dLat = toRad(lat2 - lat1);
+            const dLon = toRad(lon2 - lon1);
+            const a =
+                Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            return 2 * R_NM * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function getCraftSvg(kind) {
+            if (kind === 'blimp') {
+                return `
+                <svg width="170" height="82" viewBox="0 0 170 82" xmlns="http://www.w3.org/2000/svg">
+                    <polygon points="18,22 44,31 32,14" fill="#0033a0" stroke="#ffd400" stroke-width="2"/>
+                    <polygon points="18,52 44,43 32,60" fill="#0033a0" stroke="#ffd400" stroke-width="2"/>
+                    <ellipse cx="86" cy="37" rx="64" ry="22" fill="#ffd400" stroke="#0033a0" stroke-width="3"/>
+                    <path d="M26,33 Q86,25 148,33 L148,41 Q86,49 26,41 Z" fill="#0033a0"/>
+                    <text x="86" y="40" text-anchor="middle" fill="#ffd400" font-size="11" font-weight="900" font-family="Arial, sans-serif">GOODYEAR</text>
+                    <rect x="66" y="57" width="36" height="11" rx="4" fill="#22272e" stroke="#ffd400" stroke-width="2"/>
+                    <line x1="74" y1="57" x2="78" y2="52" stroke="#0033a0" stroke-width="2"/>
+                    <line x1="94" y1="57" x2="90" y2="52" stroke="#0033a0" stroke-width="2"/>
+                </svg>`;
+            }
+            if (kind === 'prop') {
+                return `
+                <svg width="84" height="52" viewBox="0 0 84 52" xmlns="http://www.w3.org/2000/svg">
+                    <polygon points="14,24 26,27 16,13" fill="#e67e22" stroke="#111" stroke-width="2"/>
+                    <polygon points="14,30 26,29 18,41" fill="#e67e22" stroke="#111" stroke-width="2"/>
+                    <path d="M14,27 Q44,18 68,26 Q73,28 68,31 Q44,35 14,29 Z" fill="#f8fafc" stroke="#111" stroke-width="2"/>
+                    <polygon points="34,24 48,24 42,10 32,10" fill="#38bdf8" stroke="#111" stroke-width="2"/>
+                    <polygon points="35,29 47,29 41,38 33,38" fill="#38bdf8" stroke="#111" stroke-width="2"/>
+                    <line x1="70" y1="15" x2="70" y2="41" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="69" cy="28" r="3" fill="#e74c3c"/>
+                </svg>`;
+            }
+            if (kind === 'private') {
+                return `
+                <svg width="106" height="58" viewBox="0 0 106 58" xmlns="http://www.w3.org/2000/svg">
+                    <polygon points="12,26 26,29 14,10" fill="#f1c40f" stroke="#111" stroke-width="2"/>
+                    <path d="M12,29 Q56,19 94,27 Q100,29 94,33 Q56,37 12,32 Z" fill="#ffffff" stroke="#111" stroke-width="2"/>
+                    <path d="M72,25 Q80,24 85,27 L72,28 Z" fill="#1e293b"/>
+                    <polygon points="40,27 56,27 46,12 36,12" fill="#f1c40f" stroke="#111" stroke-width="2"/>
+                    <polygon points="42,31 54,31 45,41 37,41" fill="#f1c40f" stroke="#111" stroke-width="2"/>
+                </svg>`;
+            }
+            return `
+            <svg width="136" height="68" viewBox="0 0 136 68" xmlns="http://www.w3.org/2000/svg">
+                <polygon points="12,30 30,33 14,10" fill="#58a6ff" stroke="#111" stroke-width="2"/>
+                <path d="M12,33 Q72,21 122,30 Q129,33 122,38 Q72,43 12,36 Z" fill="#f0f6fc" stroke="#111" stroke-width="2.2"/>
+                <path d="M98,28 Q108,27 114,31 L98,32 Z" fill="#0f172a"/>
+                <rect x="64" y="38" width="12" height="7" rx="3" fill="#94a3b8" stroke="#111" stroke-width="1.5"/>
+                <polygon points="48,31 72,31 56,11 42,11" fill="#3b82f6" stroke="#111" stroke-width="2"/>
+                <polygon points="50,36 68,36 55,51 44,51" fill="#3b82f6" stroke="#111" stroke-width="2"/>
+            </svg>`;
+        }
+
+        function classifyAircraft(ac) {
+            const reg = String(ac.r || '').trim().toUpperCase();
+            const callsign = String(ac.flight || '').trim().toUpperCase();
+            const typeCode = String(ac.t || '').trim().toUpperCase();
+
+            if (GOODYEAR_TAILS.has(reg) || GOODYEAR_TAILS.has(callsign) || typeCode === 'SHIP' || callsign.includes('GOODYEAR')) {
+                return 'blimp';
+            }
+            if (/^(C15|C17|C18|C20|PA2|PA3|PA4|SR2|BE3|BE5|M20|DA2|DA4)/.test(typeCode)) {
+                return 'prop';
+            }
+            if (/^(GLF|GLEX|G280|G550|G650|CL3|CL6|BD70|FA7|FA8|E545|E550|LJ|C25|C56|C68|C70|PC12|PC24|H25B)/.test(typeCode)) {
+                return 'private';
+            }
+            const speedKts = Number(ac.gs || 0);
+            const altFt = Number(ac.alt_baro || ac.alt_geom || 0);
+            if (speedKts > 0 && speedKts < 145 && altFt < 6500) {
+                return 'prop';
+            }
+            return 'commercial';
+        }
+
+        function enqueueFlyover(item) {
+            if (item.isBlimp) {
+                bannerQueue.unshift(item);
+            } else {
+                bannerQueue.push(item);
+            }
+            if (!isBannerAnimating) {
+                runNextFlyover();
+            }
+        }
+
+        function runNextFlyover() {
+            if (bannerQueue.length === 0) {
+                isBannerAnimating = false;
+                return;
+            }
+            isBannerAnimating = true;
+            const item = bannerQueue.shift();
+            const layer = document.getElementById('flyover-layer');
+
+            const craftEl = document.createElement('div');
+            craftEl.className = 'flyover-craft';
+            const goesLeftToRight = item.goesLeftToRight;
+            if (!goesLeftToRight) {
+                craftEl.classList.add('facing-left');
+            }
+
+            const topPercent = item.isBlimp ? 13 : 16;
+            craftEl.style.top = `${topPercent}vh`;
+
+            const noteClass = item.isBlimp ? 'craft-note blimp-note' : 'craft-note';
+            craftEl.innerHTML = `
+                <div class="craft-art">${getCraftSvg(item.kind)}</div>
+                <div class="${noteClass}">${item.label}</div>
+            `;
+
+            layer.appendChild(craftEl);
+
+            const craftWidth = craftEl.getBoundingClientRect().width || 320;
+            const screenWidth = window.innerWidth || 1680;
+            const startX = goesLeftToRight ? -craftWidth - 30 : screenWidth + 30;
+            const endX = goesLeftToRight ? screenWidth + 30 : -craftWidth - 30;
+            const durationMs = item.isBlimp ? 18000 : 14000;
+
+            craftEl.style.transform = `translate3d(${startX}px, 0, 0)`;
+
+            const anim = craftEl.animate(
+                [
+                    { transform: `translate3d(${startX}px, 0, 0)` },
+                    { transform: `translate3d(${endX}px, 0, 0)` }
+                ],
+                {
+                    duration: durationMs,
+                    easing: 'linear',
+                    fill: 'forwards'
+                }
+            );
+
+            anim.onfinish = () => {
+                craftEl.remove();
+                runNextFlyover();
+            };
+        }
+
+        async function checkOverheadTraffic() {
+            try {
+                const res = await fetch(`https://api.adsb.lol/v2/point/${LOCAL_LAT}/${LOCAL_LON}/10`);
+                if (!res.ok) return;
+                const data = await res.json();
+                const aircraftList = Array.isArray(data.ac) ? data.ac : [];
+                const now = Date.now();
+
+                for (const [key, ts] of seenAircraft.entries()) {
+                    if (now - ts > SEEN_TTL_MS) {
+                        seenAircraft.delete(key);
+                    }
+                }
+
+                for (const ac of aircraftList) {
+                    if (typeof ac.lat !== 'number' || typeof ac.lon !== 'number') continue;
+                    const distNm = haversineNm(LOCAL_LAT, LOCAL_LON, ac.lat, ac.lon);
+                    const kind = classifyAircraft(ac);
+                    const isBlimp = kind === 'blimp';
+
+                    const maxRadius = isBlimp ? BLIMP_RADIUS_NM : PLANE_RADIUS_NM;
+                    if (distNm > maxRadius) continue;
+
+                    const altRaw = ac.alt_baro === 'ground' ? 0 : Number(ac.alt_baro || ac.alt_geom || 0);
+                    if (!isBlimp && altRaw > MAX_PLANE_ALT_FT) continue;
+
+                    const idKey = String(ac.hex || ac.r || ac.flight || `${ac.lat.toFixed(2)},${ac.lon.toFixed(2)}`);
+                    if (seenAircraft.has(idKey)) continue;
+
+                    if (!isBlimp && (now - lastPlaneBannerTime < COOLDOWN_MS)) continue;
+
+                    seenAircraft.set(idKey, now);
+                    if (!isBlimp) {
+                        lastPlaneBannerTime = now;
+                    }
+
+                    const track = typeof ac.track === 'number' ? ((ac.track % 360) + 360) % 360 : 180;
+                    const goesLeftToRight = track >= 90 && track < 270;
+
+                    const callsign = String(ac.flight || ac.r || 'AIRCRAFT').trim();
+                    const altText = altRaw > 0 ? `${Math.round(altRaw).toLocaleString()} ft` : 'Low';
+                    const spdMph = ac.gs ? `${Math.round(Number(ac.gs) * 1.15078)} mph` : '';
+
+                    const label = isBlimp
+                        ? `GOODYEAR BLIMP (${callsign}) · ${altText}${spdMph ? ` · ${spdMph}` : ''}`
+                        : `${callsign} · ${altText}${spdMph ? ` · ${spdMph}` : ''}`;
+
+                    enqueueFlyover({
+                        kind,
+                        isBlimp,
+                        goesLeftToRight,
+                        label
+                    });
+                }
+            } catch (err) {
+                console.error("Overhead traffic check error:", err);
+            }
+        }
+
+        checkOverheadTraffic();
+        setInterval(checkOverheadTraffic, 120000);
     </script>
 </body>
 </html>
