@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Hard-Hat Block Clock</title>
+  <title>Centipede Clock</title>
   <style>
     * {
       box-sizing: border-box;
@@ -15,7 +15,7 @@
     html, body {
       width: 100%;
       height: 100%;
-      background-color: #111317;
+      background-color: #000000;
       overflow: hidden;
       font-family: 'Courier New', Courier, monospace;
     }
@@ -34,8 +34,8 @@
     }
     button {
       background: rgba(255, 255, 255, 0.1);
-      color: #cbd5e1;
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.22);
       padding: 7px 11px;
       border-radius: 6px;
       font-size: 12px;
@@ -51,9 +51,7 @@
 
   <div class="controls">
     <button id="btn1Min">Test +1m</button>
-    <button id="btn10Min">Test :10</button>
-    <button id="btn30Min">Test :30</button>
-    <button id="btnHour">Test :00</button>
+    <button id="btn10am">Test 9:59→10:00</button>
   </div>
   <canvas id="stage"></canvas>
 
@@ -66,824 +64,375 @@
     canvas.width = W;
     canvas.height = H;
 
-    const FLOOR_Y = 475;
-    const BLOCK_W = 130;
-    const BLOCK_H = 190;
-    const BLOCK_Y = FLOOR_Y - BLOCK_H;
+    // 4 digit slots: [H1, H2, M1, M2]
+    const SLOT_X = [155, 325, 555, 725];
+    const DIGIT_TOP = 165;
+    const DIGIT_W = 116;
+    const DIGIT_H = 240;
+    const COLON_X = 508;
 
-    const SLOT_X = [205, 355, 555, 705];
-    const COLON_X = 515;
+    // Palette per slot: green, blue, red, yellow
+    const PALETTES = [
+      { body: '#22c55e', highlight: '#86efac' }, // Green
+      { body: '#3b82f6', highlight: '#93c5fd' }, // Blue
+      { body: '#ef4444', highlight: '#fca5a5' }, // Red
+      { body: '#eab308', highlight: '#fde047' }  // Yellow
+    ];
+
+    const NUM_SEGMENTS = 26;
+
+    // Normalized [0..1] polyline paths forming each digit cleanly
+    const DIGIT_PATHS = {
+      '0': [
+        [0.5, 0.04], [0.85, 0.12], [0.95, 0.35], [0.95, 0.65],
+        [0.85, 0.88], [0.5, 0.96], [0.15, 0.88], [0.05, 0.65],
+        [0.05, 0.35], [0.15, 0.12], [0.5, 0.04]
+      ],
+      '1': [
+        [0.3, 0.2], [0.55, 0.05], [0.55, 0.35], [0.55, 0.65],
+        [0.55, 0.95], [0.3, 0.95], [0.8, 0.95]
+      ],
+      '2': [
+        [0.1, 0.2], [0.35, 0.05], [0.75, 0.05], [0.92, 0.22],
+        [0.82, 0.45], [0.45, 0.68], [0.08, 0.95], [0.5, 0.95],
+        [0.92, 0.95]
+      ],
+      '3': [
+        [0.1, 0.08], [0.55, 0.05], [0.9, 0.18], [0.82, 0.42],
+        [0.45, 0.5], [0.85, 0.58], [0.92, 0.82], [0.6, 0.96],
+        [0.1, 0.9]
+      ],
+      '4': [
+        [0.82, 0.95], [0.82, 0.58], [0.82, 0.06], [0.42, 0.45],
+        [0.08, 0.62], [0.5, 0.62], [0.94, 0.62]
+      ],
+      '5': [
+        [0.9, 0.06], [0.45, 0.06], [0.12, 0.08], [0.1, 0.44],
+        [0.55, 0.44], [0.9, 0.56], [0.9, 0.84], [0.55, 0.96],
+        [0.1, 0.88]
+      ],
+      '6': [
+        [0.82, 0.1], [0.42, 0.06], [0.1, 0.28], [0.08, 0.68],
+        [0.25, 0.94], [0.72, 0.94], [0.92, 0.72], [0.72, 0.5],
+        [0.25, 0.5], [0.08, 0.68]
+      ],
+      '7': [
+        [0.08, 0.06], [0.5, 0.06], [0.92, 0.06], [0.74, 0.38],
+        [0.56, 0.68], [0.42, 0.95]
+      ],
+      '8': [
+        [0.5, 0.5], [0.85, 0.36], [0.85, 0.12], [0.5, 0.05],
+        [0.15, 0.12], [0.15, 0.36], [0.5, 0.5], [0.88, 0.65],
+        [0.88, 0.9], [0.5, 0.96], [0.12, 0.9], [0.12, 0.65],
+        [0.5, 0.5]
+      ],
+      '9': [
+        [0.15, 0.88], [0.55, 0.94], [0.88, 0.72], [0.9, 0.3],
+        [0.72, 0.06], [0.25, 0.06], [0.08, 0.28], [0.25, 0.5],
+        [0.72, 0.5], [0.9, 0.3]
+      ]
+    };
+
+    // Sample N evenly spaced points along a digit's polyline path
+    function sampleDigitPoints(char, count) {
+      const pts = DIGIT_PATHS[char];
+      if (!pts || pts.length < 2) return [];
+
+      const segLengths = [];
+      let totalLen = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const dx = (pts[i + 1][0] - pts[i][0]) * DIGIT_W;
+        const dy = (pts[i + 1][1] - pts[i][1]) * DIGIT_H;
+        const len = Math.hypot(dx, dy);
+        segLengths.push(len);
+        totalLen += len;
+      }
+
+      const sampled = [];
+      for (let k = 0; k < count; k++) {
+        const t = count === 1 ? 0 : k / (count - 1);
+        let targetDist = t * totalLen;
+        let placed = false;
+
+        for (let i = 0; i < segLengths.length; i++) {
+          if (targetDist <= segLengths[i] || i === segLengths.length - 1) {
+            const ratio = segLengths[i] > 0 ? Math.max(0, Math.min(1, targetDist / segLengths[i])) : 0;
+            const nx = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * ratio;
+            const ny = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * ratio;
+            sampled.push({ x: nx * DIGIT_W, y: ny * DIGIT_H });
+            placed = true;
+            break;
+          }
+          targetDist -= segLengths[i];
+        }
+        if (!placed) {
+          const last = pts[pts.length - 1];
+          sampled.push({ x: last[0] * DIGIT_W, y: last[1] * DIGIT_H });
+        }
+      }
+      return sampled;
+    }
+
+    // Create a centipede object for a slot
+    function createCentipede(slotIndex, startActive, enterFromSide) {
+      const palette = PALETTES[slotIndex];
+      const offscreenX = slotIndex < 2 ? -180 : W + 180;
+      const segs = [];
+      for (let i = 0; i < NUM_SEGMENTS; i++) {
+        segs.push({
+          x: startActive ? SLOT_X[slotIndex] + DIGIT_W * 0.5 : offscreenX - i * 10,
+          y: startActive ? DIGIT_TOP + DIGIT_H * 0.5 : DIGIT_TOP + DIGIT_H * 0.5 + (i % 3 - 1) * 8,
+          tx: SLOT_X[slotIndex] + DIGIT_W * 0.5,
+          ty: DIGIT_TOP + DIGIT_H * 0.5
+        });
+      }
+      return {
+        slotIndex,
+        palette,
+        active: startActive,
+        entering: enterFromSide,
+        exiting: false,
+        segs
+      };
+    }
+
+    let centipedes = [
+      createCentipede(0, false, false),
+      createCentipede(1, true, false),
+      createCentipede(2, true, false),
+      createCentipede(3, true, false)
+    ];
 
     let timeOffsetMs = 0;
-    let displayedDigits = ['', '', '', ''];
+    let currentDigits = [' ', ' ', ' ', ' '];
     let ampmText = 'AM';
-    let lastMinuteSeen = -1;
+    let lastMinute = -1;
+    let globalTime = 0;
 
-    let pushQueue = [];
-    let currentJob = null;
-    let pendingSpins = 0;
-
-    // 8 Man Actions:
-    // 0: Check watch
-    // 1: Scratch head
-    // 2: Sit on ground
-    // 3: Tap foot
-    // 4: Scratch chin
-    // 5: Clipboard (write, look up, write again)
-    // 6: Sit on ground (relaxed)
-    // 7: Pull out sandwich & eat it
-    const MAN_ACTION_COUNT = 8;
-    let manSinceLast = new Array(MAN_ACTION_COUNT).fill(0);
-    let manRecentTwo = [-1, -1];
-
-    const man = {
-      x: 895,
-      y: FLOOR_Y,
-      targetX: 895,
-      facing: -1,
-      state: 'IDLE', // 'IDLE', 'WALK', 'PUSHING', 'SPIN', 'SIT_DOWN', 'SITTING', 'STAND_UP'
-      activeAction: -1,
-      actionTimer: 0,
-      pauseTimer: 2.0,
-      walkCycle: 0,
-      animTime: 0,
-      sitProgress: 0,
-      spinAngle: 0,
-      spinsLeft: 0
-    };
-
-    // 5 Little Dog Actions on the left side:
-    // 0: Watch clock/man
-    // 1: Scratch himself
-    // 2: Look around
-    // 3: Lick paw
-    // 4: Sit/settle calmly
-    const DOG_ACTION_COUNT = 5;
-    let dogSinceLast = new Array(DOG_ACTION_COUNT).fill(0);
-    let dogRecentTwo = [-1, -1];
-
-    const dog = {
-      x: 115,
-      y: FLOOR_Y,
-      facing: 1,
-      state: 'WATCH', // 'WATCH', 'SCRATCH', 'LOOK', 'LICK', 'SETTLE'
-      actionTimer: 0,
-      animTime: 0
-    };
-
-    // Safe rounded rectangle path for broad browser compatibility
-    function fillRoundRect(x, y, w, h, r) {
-      const rad = Math.min(r, w / 2, h / 2);
-      ctx.beginPath();
-      ctx.moveTo(x + rad, y);
-      ctx.lineTo(x + w - rad, y);
-      ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-      ctx.lineTo(x + w, y + h - rad);
-      ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-      ctx.lineTo(x + rad, y + h);
-      ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-      ctx.lineTo(x, y + rad);
-      ctx.quadraticCurveTo(x, y, x + rad, y);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    function strokeRoundRect(x, y, w, h, r) {
-      const rad = Math.min(r, w / 2, h / 2);
-      ctx.beginPath();
-      ctx.moveTo(x + rad, y);
-      ctx.lineTo(x + w - rad, y);
-      ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-      ctx.lineTo(x + w, y + h - rad);
-      ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-      ctx.lineTo(x + rad, y + h);
-      ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-      ctx.lineTo(x, y + rad);
-      ctx.quadraticCurveTo(x, y, x + rad, y);
-      ctx.closePath();
-      ctx.stroke();
-    }
-
-    function getCurrentTimeParts() {
+    function getTimeInfo() {
       const now = new Date(Date.now() + timeOffsetMs);
-      let hours = now.getHours();
-      const minutes = now.getMinutes();
+      let h = now.getHours();
+      const m = now.getMinutes();
       const ms = now.getMilliseconds();
-
-      const ampm = hours >= 12 ? 'PM' : 'AM';
-      hours = hours % 12;
-      if (hours === 0) hours = 12;
-
-      const hStr = hours < 10 ? ' ' + hours : '' + hours;
-      const mStr = minutes < 10 ? '0' + minutes : '' + minutes;
-
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12;
+      if (h === 0) h = 12;
+      const hStr = h < 10 ? ' ' + h : '' + h;
+      const mStr = m < 10 ? '0' + m : '' + m;
       return {
         digits: [hStr[0], hStr[1], mStr[0], mStr[1]],
-        minutes,
+        minutes: m,
         ampm,
         ms
       };
     }
 
-    (function init() {
-      const t = getCurrentTimeParts();
-      displayedDigits = [...t.digits];
-      ampmText = t.ampm;
-      lastMinuteSeen = t.minutes;
-    })();
+    function setTargetsForDigits(digits) {
+      for (let i = 0; i < 4; i++) {
+        const ch = digits[i];
+        const c = centipedes[i];
+        const wasActive = c.active;
 
-    // Test buttons
-    function jumpToMinute(targetMin) {
-      const now = new Date(Date.now() + timeOffsetMs);
-      const next = new Date(now.getTime());
-      next.setMinutes(targetMin, 0, 50);
-      if (next.getTime() <= now.getTime()) {
-        next.setHours(next.getHours() + 1);
+        if (!ch || ch === ' ') {
+          // Digit not needed right now -> crawl offscreen if active
+          if (wasActive) {
+            c.exiting = true;
+            c.entering = false;
+            c.active = false;
+            const exitX = i < 2 ? -220 : W + 220;
+            for (let s = 0; s < NUM_SEGMENTS; s++) {
+              c.segs[s].tx = exitX - (i < 2 ? s * 12 : -s * 12);
+              c.segs[s].ty = DIGIT_TOP + DIGIT_H * 0.55 + Math.sin(s * 0.5) * 14;
+            }
+          }
+        } else {
+          // Digit is needed
+          if (!wasActive) {
+            // Extra centipede enters from the edge of the screen!
+            const startX = i < 2 ? -180 : W + 180;
+            for (let s = 0; s < NUM_SEGMENTS; s++) {
+              c.segs[s].x = startX - (i < 2 ? s * 11 : -s * 11);
+              c.segs[s].y = DIGIT_TOP + DIGIT_H * 0.5 + Math.cos(s * 0.6) * 12;
+            }
+            c.entering = true;
+          } else {
+            c.entering = false;
+          }
+          c.exiting = false;
+          c.active = true;
+
+          const pts = sampleDigitPoints(ch, NUM_SEGMENTS);
+          for (let s = 0; s < NUM_SEGMENTS; s++) {
+            c.segs[s].tx = SLOT_X[i] + pts[s].x;
+            c.segs[s].ty = DIGIT_TOP + pts[s].y;
+          }
+        }
       }
-      timeOffsetMs += (next.getTime() - now.getTime());
     }
+
+    (function init() {
+      const info = getTimeInfo();
+      currentDigits = [...info.digits];
+      ampmText = info.ampm;
+      lastMinute = info.minutes;
+      setTargetsForDigits(currentDigits);
+      // Snap initial segments straight into place on first load
+      for (let i = 0; i < 4; i++) {
+        const c = centipedes[i];
+        if (c.active) {
+          for (let s = 0; s < NUM_SEGMENTS; s++) {
+            c.segs[s].x = c.segs[s].tx;
+            c.segs[s].y = c.segs[s].ty;
+          }
+        }
+      }
+    })();
 
     document.getElementById('btn1Min').addEventListener('click', () => {
       timeOffsetMs += 60000;
     });
-    document.getElementById('btn10Min').addEventListener('click', () => {
+
+    document.getElementById('btn10am').addEventListener('click', () => {
       const now = new Date(Date.now() + timeOffsetMs);
-      const nextTen = (Math.floor(now.getMinutes() / 10) + 1) * 10;
-      jumpToMinute(nextTen);
+      const target = new Date(now.getTime());
+      target.setHours(10, 0, 0, 50);
+      if (target.getTime() <= now.getTime()) {
+        target.setDate(target.getDate() + 1);
+      }
+      timeOffsetMs += (target.getTime() - now.getTime());
     });
-    document.getElementById('btn30Min').addEventListener('click', () => {
-      jumpToMinute(30);
-    });
-    document.getElementById('btnHour').addEventListener('click', () => {
-      jumpToMinute(0);
-    });
-
-    // Rule helper: pick random action with max 2 in a row + 20-turn guarantee
-    function pickActionWithRules(sinceArr, recentTwo, count) {
-      for (let i = 0; i < count; i++) {
-        sinceArr[i]++;
-      }
-
-      let chosen = -1;
-      for (let i = 0; i < count; i++) {
-        if (sinceArr[i] >= 20) {
-          chosen = i;
-          break;
-        }
-      }
-
-      if (chosen === -1) {
-        do {
-          chosen = Math.floor(Math.random() * count);
-        } while (recentTwo[0] === chosen && recentTwo[1] === chosen);
-      }
-
-      sinceArr[chosen] = 0;
-      recentTwo[0] = recentTwo[1];
-      recentTwo[1] = chosen;
-      return chosen;
-    }
-
-    function scheduleBlockChanges(newDigits, newAmpm, newMinutes) {
-      ampmText = newAmpm;
-
-      for (let i = 3; i >= 0; i--) {
-        if (displayedDigits[i] !== newDigits[i]) {
-          pushQueue.push({
-            slotIndex: i,
-            oldVal: displayedDigits[i],
-            newVal: newDigits[i],
-            pushProgress: 0
-          });
-        }
-      }
-
-      displayedDigits = [...newDigits];
-
-      if (newMinutes === 0) {
-        pendingSpins = 3;
-      } else if (newMinutes === 30) {
-        pendingSpins = 2;
-      } else if (newMinutes % 10 === 0) {
-        pendingSpins = 1;
-      } else {
-        pendingSpins = 0;
-      }
-
-      // Dog stays on the left side, and only occasionally does one small thing on a minute change
-      if (dog.state === 'WATCH' && Math.random() < 0.45) {
-        const dAct = pickActionWithRules(dogSinceLast, dogRecentTwo, DOG_ACTION_COUNT);
-        if (dAct === 1) {
-          dog.state = 'SCRATCH';
-          dog.actionTimer = 2.6;
-        } else if (dAct === 2) {
-          dog.state = 'LOOK';
-          dog.actionTimer = 2.8;
-        } else if (dAct === 3) {
-          dog.state = 'LICK';
-          dog.actionTimer = 2.6;
-        } else if (dAct === 4) {
-          dog.state = 'SETTLE';
-          dog.actionTimer = 3.2;
-        } else {
-          dog.state = 'WATCH';
-          dog.actionTimer = 2.0;
-        }
-        dog.animTime = 0;
-      }
-    }
-
-    function startNextManAction() {
-      const act = pickActionWithRules(manSinceLast, manRecentTwo, MAN_ACTION_COUNT);
-      man.activeAction = act;
-      man.animTime = 0;
-
-      if (act === 2 || act === 6) {
-        man.state = 'SIT_DOWN';
-        man.actionTimer = 4.5 + Math.random() * 2.0;
-      } else if (act === 5) {
-        man.state = 'IDLE';
-        man.actionTimer = 5.0; // write, look up, write again
-      } else if (act === 7) {
-        man.state = 'IDLE';
-        man.actionTimer = 4.5; // sandwich
-      } else {
-        man.state = 'IDLE';
-        man.actionTimer = 3.0 + Math.random() * 1.2;
-      }
-    }
 
     function update(dt) {
-      man.animTime += dt;
-      dog.animTime += dt;
+      globalTime += dt;
+      const info = getTimeInfo();
 
-      const t = getCurrentTimeParts();
-      if (t.minutes !== lastMinuteSeen) {
-        lastMinuteSeen = t.minutes;
-        scheduleBlockChanges(t.digits, t.ampm, t.minutes);
+      if (info.minutes !== lastMinute) {
+        lastMinute = info.minutes;
+        currentDigits = [...info.digits];
+        ampmText = info.ampm;
+        setTargetsForDigits(currentDigits);
       }
-
-      // Grab next block-push job
-      if (!currentJob && pushQueue.length > 0) {
-        currentJob = pushQueue.shift();
-        man.activeAction = -1;
-      }
-
-      if (currentJob) {
-        if (man.sitProgress > 0) {
-          man.state = 'STAND_UP';
-          man.sitProgress = Math.max(0, man.sitProgress - dt * 2.5);
-          return;
-        }
-
-        const pushStandX = SLOT_X[currentJob.slotIndex] + BLOCK_W + 22;
-        const dist = pushStandX - man.x;
-
-        if (man.state !== 'PUSHING') {
-          if (Math.abs(dist) > 4) {
-            man.state = 'WALK';
-            man.facing = dist > 0 ? 1 : -1;
-            man.x += man.facing * Math.min(Math.abs(dist), 260 * dt);
-            man.walkCycle += dt * 11;
-          } else {
-            man.x = pushStandX;
-            man.facing = -1;
-            man.state = 'PUSHING';
-          }
-        } else {
-          currentJob.pushProgress += dt * 1.1;
-          man.walkCycle += dt * 9;
-          if (currentJob.pushProgress >= 1) {
-            currentJob = null;
-            man.state = 'IDLE';
-            if (pushQueue.length === 0) {
-              man.targetX = 890;
-              man.state = 'WALK';
-            }
-          }
-        }
-      } else {
-        if (man.state === 'WALK') {
-          const dist = man.targetX - man.x;
-          if (Math.abs(dist) > 4) {
-            man.facing = dist > 0 ? 1 : -1;
-            man.x += man.facing * Math.min(Math.abs(dist), 170 * dt);
-            man.walkCycle += dt * 8;
-          } else {
-            man.x = man.targetX;
-            man.facing = -1;
-            if (pendingSpins > 0) {
-              man.state = 'SPIN';
-              man.spinsLeft = pendingSpins;
-              man.spinAngle = 0;
-              pendingSpins = 0;
-            } else {
-              man.state = 'IDLE';
-              man.activeAction = -1;
-              man.pauseTimer = 1.8 + Math.random() * 1.5;
-            }
-          }
-        } else if (man.state === 'SPIN') {
-          man.spinAngle += dt * Math.PI * 3.2;
-          if (man.spinAngle >= Math.PI * 2) {
-            man.spinAngle -= Math.PI * 2;
-            man.spinsLeft--;
-            if (man.spinsLeft <= 0) {
-              man.spinAngle = 0;
-              man.state = 'IDLE';
-              man.activeAction = -1;
-              man.pauseTimer = 2.0;
-            }
-          }
-        } else if (man.state === 'SIT_DOWN') {
-          man.sitProgress = Math.min(1, man.sitProgress + dt * 2.0);
-          if (man.sitProgress >= 1) {
-            man.state = 'SITTING';
-          }
-        } else if (man.state === 'SITTING') {
-          man.actionTimer -= dt;
-          if (man.actionTimer <= 0) {
-            man.state = 'STAND_UP';
-          }
-        } else if (man.state === 'STAND_UP') {
-          man.sitProgress = Math.max(0, man.sitProgress - dt * 2.0);
-          if (man.sitProgress <= 0) {
-            man.state = 'IDLE';
-            man.activeAction = -1;
-            man.pauseTimer = 3.5 + Math.random() * 3.0;
-          }
-        } else if (man.state === 'IDLE') {
-          if (man.activeAction !== -1) {
-            man.actionTimer -= dt;
-            if (man.actionTimer <= 0) {
-              // Stop the single action and rest briefly before doing another later
-              man.activeAction = -1;
-              man.pauseTimer = 4.0 + Math.random() * 4.5;
-            }
-          } else {
-            man.pauseTimer -= dt;
-            if (man.pauseTimer <= 0) {
-              startNextManAction();
-            }
-          }
-        }
-      }
-
-      // Dog stays on the left side and finishes one action at a time
-      if (dog.state !== 'WATCH') {
-        dog.actionTimer -= dt;
-        if (dog.actionTimer <= 0) {
-          dog.state = 'WATCH';
-        }
-      }
-    }
-
-    function drawBackground() {
-      ctx.fillStyle = '#111317';
-      ctx.fillRect(0, 0, W, H);
-
-      const grad = ctx.createRadialGradient(W * 0.5, H * 0.48, 50, W * 0.5, H * 0.48, 520);
-      grad.addColorStop(0, '#1b2028');
-      grad.addColorStop(1, '#111317');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
-
-      ctx.strokeStyle = '#384152';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(40, FLOOR_Y);
-      ctx.lineTo(W - 40, FLOOR_Y);
-      ctx.stroke();
-    }
-
-    function drawSingleBlock(x, y, char, opacity) {
-      if (!char || char === ' ') return;
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, Math.min(1, opacity));
-
-      ctx.fillStyle = '#222731';
-      fillRoundRect(x, y, BLOCK_W, BLOCK_H, 12);
-
-      ctx.strokeStyle = '#4b5565';
-      ctx.lineWidth = 3;
-      strokeRoundRect(x, y, BLOCK_W, BLOCK_H, 12);
-
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 132px "Courier New", Courier, monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(char, x + BLOCK_W / 2, y + BLOCK_H / 2 + 5);
-
-      ctx.restore();
-    }
-
-    function drawClockBlocks() {
-      const t = getCurrentTimeParts();
-
-      const colonVisible = Math.floor(t.ms / 500) === 0;
-      ctx.fillStyle = colonVisible ? '#facc15' : '#4b5565';
-      ctx.beginPath();
-      ctx.arc(COLON_X, BLOCK_Y + 60, 7, 0, Math.PI * 2);
-      ctx.arc(COLON_X, BLOCK_Y + 130, 7, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#1e232d';
-      fillRoundRect(130, BLOCK_Y + 10, 48, 28, 6);
-      ctx.strokeStyle = '#3b4454';
-      ctx.lineWidth = 2;
-      strokeRoundRect(130, BLOCK_Y + 10, 48, 28, 6);
-
-      ctx.fillStyle = '#facc15';
-      ctx.font = 'bold 17px "Courier New", Courier, monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(ampmText, 154, BLOCK_Y + 25);
 
       for (let i = 0; i < 4; i++) {
-        const baseX = SLOT_X[i];
-        if (currentJob && currentJob.slotIndex === i && man.state === 'PUSHING') {
-          const p = currentJob.pushProgress;
-          const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-          drawSingleBlock(baseX - ease * 110, BLOCK_Y, currentJob.oldVal, 1 - ease * 1.25);
-          drawSingleBlock(baseX + (1 - ease) * 90, BLOCK_Y, currentJob.newVal, ease * 1.3);
-        } else {
-          drawSingleBlock(baseX, BLOCK_Y, displayedDigits[i], 1);
+        const c = centipedes[i];
+        if (!c.active && !c.exiting) continue;
+
+        const speed = c.entering || c.exiting ? 6.5 : 4.2;
+        for (let s = 0; s < NUM_SEGMENTS; s++) {
+          const seg = c.segs[s];
+          // Subtle organic wiggle as they curl or crawl
+          const wiggle = (c.active && !c.entering) ? Math.sin(globalTime * 6 + s * 0.45 + i) * 1.4 : 0;
+          const goalX = seg.tx;
+          const goalY = seg.ty + wiggle;
+
+          const blend = Math.min(1, dt * speed);
+          seg.x += (goalX - seg.x) * blend;
+          seg.y += (goalY - seg.y) * blend;
         }
       }
     }
 
-    function drawHardHatMan() {
-      ctx.save();
+    function drawCentipede(c) {
+      if (!c.active && !c.exiting) return;
 
-      const spinScaleX = man.state === 'SPIN' ? Math.cos(man.spinAngle) : 1;
-      const effectiveFacing = man.state === 'SPIN'
-        ? (Math.sin(man.spinAngle) >= 0 ? 1 : -1)
-        : man.facing;
+      const segs = c.segs;
 
-      ctx.translate(man.x, 0);
-      ctx.scale(spinScaleX === 0 ? 0.05 : spinScaleX, 1);
-
-      const sitDrop = man.sitProgress * 46;
-      const hipX = 0;
-      const hipY = man.y - 68 + sitDrop;
-
-      let torsoLean = 0;
-      if (man.state === 'PUSHING') torsoLean = -0.32;
-      else if (man.state === 'WALK') torsoLean = effectiveFacing * 0.08;
-      else if (man.sitProgress > 0) torsoLean = -0.1 * man.sitProgress;
-
-      const shoulderX = hipX + Math.sin(torsoLean) * 52;
-      const shoulderY = hipY - Math.cos(torsoLean) * 52;
-      let headX = shoulderX + Math.sin(torsoLean) * 22;
-      let headY = shoulderY - Math.cos(torsoLean) * 22;
-
-      if (man.state === 'IDLE' && man.activeAction === 0) headY += 3;
-      if (man.state === 'IDLE' && man.activeAction === 5) {
-        const c = man.animTime % 5.0;
-        headY += (c < 1.7 || c > 3.2) ? 4 : -2;
-      }
-
-      ctx.strokeStyle = '#e2e8f0';
+      // 1. Draw black legs along each body segment first so they tuck cleanly under the body
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 2.2;
       ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
 
-      // Legs
-      ctx.lineWidth = 6;
-      let lFootX = -14, lFootY = FLOOR_Y, lKneeX = -10, lKneeY = hipY + 34;
-      let rFootX = 14, rFootY = FLOOR_Y, rKneeX = 10, rKneeY = hipY + 34;
+      for (let s = 1; s < segs.length - 1; s++) {
+        const curr = segs[s];
+        const prev = segs[s - 1];
+        const dx = prev.x - curr.x;
+        const dy = prev.y - curr.y;
+        const angle = Math.atan2(dy, dx);
+        const perp = angle + Math.PI / 2;
 
-      if (man.sitProgress > 0) {
-        const sp = man.sitProgress;
-        lKneeX = -10 - sp * 26;
-        lKneeY = hipY + 34 - sp * 16;
-        lFootX = -14 - sp * 56;
-        lFootY = FLOOR_Y - sp * 4;
+        const legWave = Math.sin(globalTime * 14 + s * 1.1) * 4.5;
+        const legLen = 8.5;
 
-        rKneeX = 10 - sp * 20;
-        rKneeY = hipY + 34 - sp * 12;
-        rFootX = 14 - sp * 48;
-        rFootY = FLOOR_Y - sp * 4;
-      } else if (man.state === 'WALK' || man.state === 'PUSHING') {
-        const s1 = Math.sin(man.walkCycle);
-        const s2 = Math.sin(man.walkCycle + Math.PI);
-        lFootX = s1 * 18;
-        lFootY = FLOOR_Y - Math.max(0, -Math.cos(man.walkCycle)) * 9;
-        lKneeX = lFootX / 2 + effectiveFacing * 6;
-        lKneeY = (hipY + lFootY) / 2;
+        // Left & right legs
+        for (const side of [-1, 1]) {
+          const hipX = curr.x + Math.cos(perp) * side * 6;
+          const hipY = curr.y + Math.sin(perp) * side * 6;
+          const footX = hipX + Math.cos(perp) * side * legLen + Math.cos(angle) * legWave;
+          const footY = hipY + Math.sin(perp) * side * legLen + Math.sin(angle) * legWave;
 
-        rFootX = s2 * 18;
-        rFootY = FLOOR_Y - Math.max(0, -Math.cos(man.walkCycle + Math.PI)) * 9;
-        rKneeX = rFootX / 2 + effectiveFacing * 6;
-        rKneeY = (hipY + rFootY) / 2;
-      } else if (man.state === 'IDLE' && man.activeAction === 3) {
-        const tap = Math.abs(Math.sin(man.animTime * 8)) * 9;
-        lFootX = -18;
-        lFootY = FLOOR_Y - tap;
-        lKneeX = -14;
-        lKneeY = hipY + 32 - tap * 0.4;
-      }
-
-      ctx.beginPath();
-      ctx.moveTo(hipX, hipY);
-      ctx.lineTo(lKneeX, lKneeY);
-      ctx.lineTo(lFootX, lFootY - 4);
-      ctx.moveTo(hipX, hipY);
-      ctx.lineTo(rKneeX, rKneeY);
-      ctx.lineTo(rFootX, rFootY - 4);
-      ctx.stroke();
-
-      // Boots
-      ctx.fillStyle = '#d97706';
-      const bootDir = man.sitProgress > 0.5 ? -1 : effectiveFacing;
-      fillRoundRect(lFootX - (bootDir < 0 ? 12 : 4), lFootY - 8, 16, 8, 3);
-      fillRoundRect(rFootX - (bootDir < 0 ? 12 : 4), rFootY - 8, 16, 8, 3);
-
-      // Torso
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.moveTo(hipX, hipY);
-      ctx.lineTo(shoulderX, shoulderY);
-      ctx.stroke();
-
-      // Arms
-      ctx.lineWidth = 5.5;
-      let lElbowX, lElbowY, lHandX, lHandY;
-      let rElbowX, rElbowY, rHandX, rHandY;
-
-      if (man.state === 'PUSHING' && currentJob) {
-        const p = currentJob.pushProgress;
-        const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-        const blockEdgeRel = (SLOT_X[currentJob.slotIndex] + (1 - ease) * 90 + BLOCK_W) - man.x;
-
-        lHandX = blockEdgeRel + 2;
-        lHandY = shoulderY - 10;
-        lElbowX = (shoulderX + lHandX) / 2;
-        lElbowY = shoulderY + 14;
-
-        rHandX = blockEdgeRel + 2;
-        rHandY = shoulderY + 14;
-        rElbowX = (shoulderX + rHandX) / 2 + 6;
-        rElbowY = shoulderY + 28;
-      } else if (man.state === 'WALK') {
-        const swing = Math.sin(man.walkCycle) * 18;
-        lHandX = -swing;
-        lHandY = shoulderY + 42;
-        lElbowX = lHandX / 2 - effectiveFacing * 4;
-        lElbowY = shoulderY + 22;
-
-        rHandX = swing;
-        rHandY = shoulderY + 42;
-        rElbowX = rHandX / 2 - effectiveFacing * 4;
-        rElbowY = shoulderY + 22;
-      } else if (man.sitProgress > 0) {
-        lHandX = -24 * man.sitProgress - 10;
-        lHandY = hipY + 24;
-        lElbowX = shoulderX - 16;
-        lElbowY = shoulderY + 26;
-
-        rHandX = 16;
-        rHandY = FLOOR_Y - 4;
-        rElbowX = shoulderX + 18;
-        rElbowY = shoulderY + 28;
-      } else if (man.state === 'IDLE' && man.activeAction === 0) {
-        // Check watch
-        lElbowX = shoulderX - 20;
-        lElbowY = shoulderY + 14;
-        lHandX = shoulderX - 14;
-        lHandY = shoulderY - 2;
-
-        rElbowX = shoulderX + 14;
-        rElbowY = shoulderY + 22;
-        rHandX = hipX + 6;
-        rHandY = hipY - 2;
-      } else if (man.state === 'IDLE' && man.activeAction === 1) {
-        // Scratch head
-        const w = Math.sin(man.animTime * 11) * 3;
-        rHandX = headX + 10 + w;
-        rHandY = headY - 6;
-        rElbowX = shoulderX + 26;
-        rElbowY = shoulderY - 14;
-
-        lElbowX = shoulderX - 16;
-        lElbowY = shoulderY + 22;
-        lHandX = hipX - 8;
-        lHandY = hipY + 6;
-      } else if (man.state === 'IDLE' && man.activeAction === 4) {
-        // Scratch chin
-        const w = Math.sin(man.animTime * 10) * 2.5;
-        lHandX = headX - 8 + w;
-        lHandY = headY + 12;
-        lElbowX = shoulderX - 22;
-        lElbowY = shoulderY + 8;
-
-        rElbowX = shoulderX + 18;
-        rElbowY = shoulderY + 20;
-        rHandX = hipX + 6;
-        rHandY = hipY - 4;
-      } else if (man.state === 'IDLE' && man.activeAction === 5) {
-        // Clipboard: write, look up, write again
-        const c = man.animTime % 5.0;
-        const writing = (c < 1.7 || c > 3.2);
-        const scrib = writing ? Math.sin(man.animTime * 18) * 3 : 0;
-
-        lElbowX = shoulderX - 18;
-        lElbowY = shoulderY + 16;
-        lHandX = shoulderX - 24;
-        lHandY = shoulderY + 6;
-
-        rElbowX = shoulderX + 8;
-        rElbowY = shoulderY + 14;
-        rHandX = lHandX + 6 + scrib;
-        rHandY = lHandY - 4 + (writing ? Math.cos(man.animTime * 14) * 2 : 4);
-      } else if (man.state === 'IDLE' && man.activeAction === 7) {
-        // Pull sandwich & eat
-        if (man.animTime < 0.7) {
-          lElbowX = shoulderX + 16;
-          lElbowY = shoulderY + 18;
-          lHandX = hipX + 12;
-          lHandY = hipY + 2;
-        } else {
-          const bite = Math.sin((man.animTime - 0.7) * 5) * 4;
-          lElbowX = shoulderX - 22;
-          lElbowY = shoulderY + 10;
-          lHandX = headX - 14 + bite;
-          lHandY = headY + 8;
+          ctx.beginPath();
+          ctx.moveTo(hipX, hipY);
+          ctx.lineTo(footX, footY);
+          ctx.stroke();
         }
-
-        rElbowX = shoulderX + 16;
-        rElbowY = shoulderY + 22;
-        rHandX = hipX + 6;
-        rHandY = hipY + 2;
-      } else {
-        lElbowX = shoulderX - 16;
-        lElbowY = shoulderY + 20;
-        lHandX = hipX - 6;
-        lHandY = hipY - 2;
-
-        rElbowX = shoulderX + 12;
-        rElbowY = shoulderY + 24;
-        rHandX = shoulderX + 10;
-        rHandY = shoulderY + 46;
       }
 
-      ctx.beginPath();
-      ctx.moveTo(shoulderX, shoulderY);
-      ctx.lineTo(lElbowX, lElbowY);
-      ctx.lineTo(lHandX, lHandY);
-      ctx.moveTo(shoulderX, shoulderY);
-      ctx.lineTo(rElbowX, rElbowY);
-      ctx.lineTo(rHandX, rHandY);
-      ctx.stroke();
+      // 2. Draw body segments from tail to head (black outline + bright color fill)
+      for (let s = segs.length - 1; s >= 0; s--) {
+        const seg = segs[s];
+        const isHead = (s === 0);
+        const radius = isHead ? 10.5 : Math.max(6.5, 9.2 - s * 0.08);
 
-      // Props
-      if (man.state === 'IDLE' && man.activeAction === 0) {
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(lHandX - 3, lHandY - 2, 6, 4);
-      } else if (man.state === 'IDLE' && man.activeAction === 5) {
-        ctx.save();
-        ctx.translate(lHandX - 4, lHandY - 4);
-        ctx.rotate(-0.25);
-        ctx.fillStyle = '#b45309';
-        ctx.fillRect(-10, -14, 20, 26);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(-8, -11, 16, 20);
-        ctx.restore();
-      } else if (man.state === 'IDLE' && man.activeAction === 7 && man.animTime >= 0.6) {
-        ctx.save();
-        ctx.translate(lHandX - 4, lHandY - 4);
-        ctx.fillStyle = '#fde68a';
         ctx.beginPath();
-        ctx.moveTo(-9, 5);
-        ctx.lineTo(9, 5);
-        ctx.lineTo(0, -9);
-        ctx.closePath();
+        ctx.arc(seg.x, seg.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = c.palette.body;
         ctx.fill();
-        ctx.restore();
+
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = '#000000';
+        ctx.stroke();
+
+        // Subtle inner highlight on segment
+        ctx.beginPath();
+        ctx.arc(seg.x - radius * 0.25, seg.y - radius * 0.25, radius * 0.35, 0, Math.PI * 2);
+        ctx.fillStyle = c.palette.highlight;
+        ctx.fill();
       }
 
-      // Head & Hard Hat
-      ctx.fillStyle = '#111317';
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      ctx.arc(headX, headY, 15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      // 3. Draw black antennae on the head (segment 0)
+      const head = segs[0];
+      const neck = segs[1] || { x: head.x - 10, y: head.y };
+      const headAngle = Math.atan2(head.y - neck.y, head.x - neck.x);
+      const antTwitch = Math.sin(globalTime * 10 + c.slotIndex) * 0.18;
 
-      ctx.fillStyle = '#e2e8f0';
-      ctx.beginPath();
-      ctx.arc(headX + effectiveFacing * 6, headY - 1, 2.2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
 
-      ctx.save();
-      ctx.translate(headX, headY - 9);
-      ctx.rotate(torsoLean * 0.6);
+      for (const side of [-1, 1]) {
+        const antAngle = headAngle + side * 0.65 + antTwitch * side;
+        const midX = head.x + Math.cos(antAngle) * 10;
+        const midY = head.y + Math.sin(antAngle) * 10;
+        const tipX = midX + Math.cos(antAngle + side * 0.35) * 9;
+        const tipY = midY + Math.sin(antAngle + side * 0.35) * 9;
 
-      ctx.fillStyle = '#facc15';
-      ctx.strokeStyle = '#ca8a04';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 16, Math.PI, 0, false);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(-3, -17, 6, 12);
-
-      ctx.fillStyle = '#facc15';
-      fillRoundRect(-19 + effectiveFacing * 4, -2, 38, 5, 2.5);
-      strokeRoundRect(-19 + effectiveFacing * 4, -2, 38, 5, 2.5);
-
-      ctx.restore();
-      ctx.restore();
+        ctx.beginPath();
+        ctx.moveTo(head.x + Math.cos(headAngle) * 6, head.y + Math.sin(headAngle) * 6);
+        ctx.lineTo(midX, midY);
+        ctx.lineTo(tipX, tipY);
+        ctx.stroke();
+      }
     }
 
-    function drawStickDog() {
-      // ~1/3 man's height, stationed on the left watching
-      ctx.save();
-      ctx.translate(dog.x, dog.y - 16);
-      ctx.scale(dog.facing, 1);
+    function drawClockExtras() {
+      const info = getTimeInfo();
 
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 3.5;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      const settleDrop = dog.state === 'SETTLE' ? 4 : 0;
-      const bodyBackX = -14;
-      const bodyBackY = 6 + settleDrop;
-      const bodyFrontX = 12;
-      const bodyFrontY = -4 + settleDrop;
-
-      // Body
-      ctx.beginPath();
-      ctx.moveTo(bodyBackX, bodyBackY);
-      ctx.lineTo(bodyFrontX, bodyFrontY);
-      ctx.stroke();
-
-      // Tail
-      const wag = Math.sin(dog.animTime * 8) * 4;
-      ctx.beginPath();
-      ctx.moveTo(bodyBackX, bodyBackY);
-      ctx.lineTo(bodyBackX - 8, bodyBackY - 8 + wag);
-      ctx.stroke();
-
-      // Hind & front legs
-      ctx.beginPath();
-      ctx.moveTo(bodyBackX + 2, bodyBackY);
-      ctx.lineTo(bodyBackX + 8, 15);
-      ctx.lineTo(bodyBackX + 14, 15);
-
-      if (dog.state === 'SCRATCH') {
-        const sc = Math.sin(dog.animTime * 16) * 4;
-        ctx.moveTo(bodyBackX + 5, bodyBackY);
-        ctx.lineTo(bodyFrontX + 2, bodyFrontY - 6 + sc);
+      // Blinking colon between hours and minutes
+      const colonVisible = Math.floor(info.ms / 500) === 0;
+      if (colonVisible) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(COLON_X, DIGIT_TOP + DIGIT_H * 0.34, 7, 0, Math.PI * 2);
+        ctx.arc(COLON_X, DIGIT_TOP + DIGIT_H * 0.68, 7, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      ctx.moveTo(bodyFrontX - 2, bodyFrontY);
-      ctx.lineTo(bodyFrontX - 2, 16);
-
-      if (dog.state === 'LICK') {
-        const lk = Math.sin(dog.animTime * 10) * 2;
-        ctx.moveTo(bodyFrontX, bodyFrontY);
-        ctx.lineTo(bodyFrontX + 9, bodyFrontY - 4 + lk);
-      } else {
-        ctx.moveTo(bodyFrontX + 2, bodyFrontY);
-        ctx.lineTo(bodyFrontX + 2, 16);
-      }
-      ctx.stroke();
-
-      // Head
-      const lookTurn = dog.state === 'LOOK' ? Math.sin(dog.animTime * 4) * 3 : 0;
-      const headX = bodyFrontX + 6 + lookTurn * 0.4;
-      const headY = bodyFrontY - 11;
-
-      ctx.beginPath();
-      ctx.moveTo(bodyFrontX, bodyFrontY);
-      ctx.lineTo(headX - 2, headY + 3);
-      ctx.stroke();
-
-      ctx.fillStyle = '#111317';
-      ctx.beginPath();
-      ctx.arc(headX, headY, 6.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(headX + 5, headY + 1);
-      ctx.lineTo(headX + 11, headY + 1);
-      ctx.moveTo(headX - 3, headY - 5);
-      ctx.lineTo(headX - 5, headY - 12);
-      ctx.lineTo(headX + 1, headY - 6);
-      ctx.stroke();
-
-      ctx.fillStyle = '#facc15';
-      ctx.beginPath();
-      ctx.arc(headX + 3, headY - 1.5, 1.3, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.restore();
+      // Subtle AM/PM indicator in corner
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 20px "Courier New", Courier, monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(ampmText, 910, 24);
     }
 
     let lastTime = performance.now();
@@ -893,10 +442,13 @@
 
       update(dt);
 
-      drawBackground();
-      drawClockBlocks();
-      drawStickDog();
-      drawHardHatMan();
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, W, H);
+
+      drawClockExtras();
+      for (let i = 0; i < centipedes.length; i++) {
+        drawCentipede(centipedes[i]);
+      }
 
       requestAnimationFrame(loop);
     }
