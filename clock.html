@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Centipede Clock</title>
+  <title>Centipede Leaf Clock</title>
   <style>
     * {
       box-sizing: border-box;
@@ -15,7 +15,7 @@
     html, body {
       width: 100%;
       height: 100%;
-      background-color: #000000;
+      background-color: #091410;
       overflow: hidden;
       font-family: 'Courier New', Courier, monospace;
     }
@@ -33,16 +33,16 @@
       z-index: 10;
     }
     button {
-      background: rgba(255, 255, 255, 0.1);
-      color: #e2e8f0;
-      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(15, 23, 42, 0.55);
+      color: #f1f5f9;
+      border: 1px solid rgba(255, 255, 255, 0.28);
       padding: 7px 11px;
       border-radius: 6px;
       font-size: 12px;
       cursor: pointer;
     }
     button:active {
-      background: rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.28);
       color: #ffffff;
     }
   </style>
@@ -65,6 +65,131 @@
     canvas.width = W;
     canvas.height = H;
 
+    // Pre-render the giant illustrated leaf once into an offscreen canvas for smooth playback
+    const leafCanvas = document.createElement('canvas');
+    leafCanvas.width = W;
+    leafCanvas.height = H;
+    const lctx = leafCanvas.getContext('2d');
+
+    function buildLeafBackground() {
+      // Deep shady forest backdrop behind the giant leaf
+      const bgGrad = lctx.createRadialGradient(W * 0.5, H * 0.5, 160, W * 0.5, H * 0.5, 620);
+      bgGrad.addColorStop(0, '#132a20');
+      bgGrad.addColorStop(1, '#07110d');
+      lctx.fillStyle = bgGrad;
+      lctx.fillRect(0, 0, W, H);
+
+      // Subtle soft shadow under the giant leaf
+      lctx.save();
+      lctx.translate(8, 12);
+      lctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      traceLeafShape(lctx);
+      lctx.fill();
+      lctx.restore();
+
+      // Main giant leaf fill (muted deep olive-teal green so bright green/blue/red/yellow centipedes pop)
+      lctx.save();
+      traceLeafShape(lctx);
+      const leafGrad = lctx.createLinearGradient(60, 40, W - 40, H - 30);
+      leafGrad.addColorStop(0, '#1b4d3e');
+      leafGrad.addColorStop(0.5, '#174438');
+      leafGrad.addColorStop(1, '#12372d');
+      lctx.fillStyle = leafGrad;
+      lctx.fill();
+
+      // Clip inside leaf for two-tone shading and veins
+      lctx.clip();
+
+      // Slightly darker lower half for illustrated dimension
+      lctx.fillStyle = 'rgba(5, 22, 18, 0.28)';
+      lctx.beginPath();
+      lctx.moveTo(0, H * 0.52);
+      lctx.quadraticCurveTo(W * 0.48, H * 0.46, W, H * 0.48);
+      lctx.lineTo(W, H);
+      lctx.lineTo(0, H);
+      lctx.closePath();
+      lctx.fill();
+
+      // Soft bright highlight along upper edge
+      lctx.strokeStyle = 'rgba(134, 239, 172, 0.16)';
+      lctx.lineWidth = 10;
+      traceLeafShape(lctx);
+      lctx.stroke();
+
+      // Center midrib stem (dark illustrated outline + subtle inner line)
+      lctx.lineCap = 'round';
+      lctx.strokeStyle = '#071410';
+      lctx.lineWidth = 11;
+      lctx.beginPath();
+      lctx.moveTo(0, H * 0.51);
+      lctx.quadraticCurveTo(W * 0.5, H * 0.46, W * 0.96, H * 0.49);
+      lctx.stroke();
+
+      lctx.strokeStyle = '#2d6a54';
+      lctx.lineWidth = 4;
+      lctx.beginPath();
+      lctx.moveTo(0, H * 0.506);
+      lctx.quadraticCurveTo(W * 0.5, H * 0.456, W * 0.95, H * 0.487);
+      lctx.stroke();
+
+      // Side veins curving outward (illustrated dark lines matching the bugs)
+      const veinOffsets = [0.14, 0.27, 0.40, 0.53, 0.66, 0.79];
+      for (let i = 0; i < veinOffsets.length; i++) {
+        const vx = W * veinOffsets[i];
+        const vy = H * (0.49 - Math.sin(veinOffsets[i] * Math.PI) * 0.02);
+
+        // Upper vein
+        lctx.strokeStyle = 'rgba(7, 20, 16, 0.72)';
+        lctx.lineWidth = 4.5;
+        lctx.beginPath();
+        lctx.moveTo(vx, vy);
+        lctx.quadraticCurveTo(vx + 55, vy - 110, vx + 135, vy - 235);
+        lctx.stroke();
+
+        lctx.strokeStyle = 'rgba(134, 239, 172, 0.12)';
+        lctx.lineWidth = 1.8;
+        lctx.beginPath();
+        lctx.moveTo(vx + 2, vy - 2);
+        lctx.quadraticCurveTo(vx + 57, vy - 112, vx + 137, vy - 237);
+        lctx.stroke();
+
+        // Lower vein
+        lctx.strokeStyle = 'rgba(7, 20, 16, 0.72)';
+        lctx.lineWidth = 4.5;
+        lctx.beginPath();
+        lctx.moveTo(vx - 8, vy + 2);
+        lctx.quadraticCurveTo(vx + 48, vy + 115, vx + 128, vy + 245);
+        lctx.stroke();
+
+        lctx.strokeStyle = 'rgba(134, 239, 172, 0.10)';
+        lctx.lineWidth = 1.8;
+        lctx.beginPath();
+        lctx.moveTo(vx - 6, vy + 4);
+        lctx.quadraticCurveTo(vx + 50, vy + 117, vx + 130, vy + 247);
+        lctx.stroke();
+      }
+
+      lctx.restore();
+
+      // Crisp black illustrated outline around the entire giant leaf
+      lctx.strokeStyle = '#040a08';
+      lctx.lineWidth = 6;
+      traceLeafShape(lctx);
+      lctx.stroke();
+    }
+
+    function traceLeafShape(c) {
+      c.beginPath();
+      c.moveTo(-25, H * 0.51);
+      // Top curve of the giant leaf
+      c.bezierCurveTo(W * 0.18, -12, W * 0.72, -16, W * 0.99, H * 0.49);
+      // Bottom curve back to the stem
+      c.bezierCurveTo(W * 0.73, H + 18, W * 0.18, H + 16, -25, H * 0.51);
+      c.closePath();
+    }
+
+    buildLeafBackground();
+
     // 4 digit slots: [H1, H2, M1, M2]
     const SLOT_X = [155, 325, 555, 725];
     const DIGIT_TOP = 165;
@@ -72,9 +197,9 @@
     const DIGIT_H = 240;
     const COLON_X = 508;
 
-    // Palette per slot: green, blue, red, yellow
+    // Palette per slot: bright green, blue, red, yellow
     const PALETTES = [
-      { body: '#22c55e', highlight: '#86efac' }, // Green
+      { body: '#4ade80', highlight: '#bbf7d0' }, // Bright Green (pops off dark teal leaf)
       { body: '#3b82f6', highlight: '#93c5fd' }, // Blue
       { body: '#ef4444', highlight: '#fca5a5' }, // Red
       { body: '#eab308', highlight: '#fde047' }  // Yellow
@@ -88,7 +213,6 @@
         [0.85, 0.88], [0.5, 0.96], [0.15, 0.88], [0.05, 0.65],
         [0.05, 0.35], [0.15, 0.12], [0.5, 0.04]
       ],
-      // More organic '1': gentle natural sweep upward without stiff hook or flat base
       '1': [
         [0.42, 0.24], [0.50, 0.12], [0.57, 0.08], [0.56, 0.28],
         [0.53, 0.52], [0.51, 0.76], [0.49, 0.94]
@@ -208,20 +332,19 @@
     let lastMinute = -1;
     let globalTime = 0;
 
-    // Occasional visitor (butterfly or fly) every 5 to 15 minutes (300s to 900s)
     function randomVisitorIntervalSec() {
       return 300 + Math.random() * 600;
     }
 
     let nextVisitorCountdown = randomVisitorIntervalSec();
-    let visitor = null; // { kind: 'butterfly'|'fly', x, y, vx, vy, dir, phase, wingColor }
+    let visitor = null;
 
     function spawnVisitor() {
-      const kind = Math.random() < 0.55 ? 'butterfly' : 'fly';
+      const kind = Math.random() < 0.6 ? 'butterfly' : 'fly';
       const fromLeft = Math.random() < 0.5;
-      const startX = fromLeft ? -50 : W + 50;
-      const startY = 120 + Math.random() * (H - 220);
-      const speed = kind === 'butterfly' ? 88 + Math.random() * 25 : 155 + Math.random() * 45;
+      const startX = fromLeft ? -90 : W + 90;
+      const startY = 135 + Math.random() * (H - 250);
+      const speed = kind === 'butterfly' ? 76 + Math.random() * 20 : 155 + Math.random() * 45;
       const wingColors = ['#f472b6', '#fb923c', '#38bdf8', '#c084fc'];
 
       visitor = {
@@ -359,7 +482,6 @@
         }
       }
 
-      // Update occasional visitor (every 5-15 minutes)
       if (!visitor) {
         nextVisitorCountdown -= dt;
         if (nextVisitorCountdown <= 0) {
@@ -367,16 +489,15 @@
           nextVisitorCountdown = randomVisitorIntervalSec();
         }
       } else {
-        visitor.phase += dt * (visitor.kind === 'butterfly' ? 8 : 22);
+        visitor.phase += dt * (visitor.kind === 'butterfly' ? 5.8 : 22);
         visitor.x += visitor.dir * visitor.speed * dt;
         if (visitor.kind === 'butterfly') {
-          visitor.y = visitor.baseY + Math.sin(globalTime * 2.1 + visitor.phase * 0.25) * 34;
+          visitor.y = visitor.baseY + Math.sin(globalTime * 1.65 + visitor.phase * 0.2) * 42;
         } else {
-          // Fly zig-zags/bobs lightly
           visitor.y = visitor.baseY + Math.sin(globalTime * 7.5 + visitor.phase) * 14 + Math.cos(globalTime * 3.2) * 16;
         }
 
-        if ((visitor.dir > 0 && visitor.x > W + 80) || (visitor.dir < 0 && visitor.x < -80)) {
+        if ((visitor.dir > 0 && visitor.x > W + 120) || (visitor.dir < 0 && visitor.x < -120)) {
           visitor = null;
         }
       }
@@ -428,11 +549,11 @@
 
       // 1. Subtle light rim around the entire creature
       ctx.save();
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.32)';
+      ctx.strokeStyle = 'rgba(241, 245, 249, 0.36)';
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      ctx.lineWidth = 5.4;
+      ctx.lineWidth = 5.6;
       for (const leg of legs) {
         ctx.beginPath();
         ctx.moveTo(leg.hipX, leg.hipY);
@@ -504,7 +625,6 @@
       }
     }
 
-    // Draw a single lightning bug at (x, y) whose tail lights up with `litStrength` (0..1)
     function drawLightningBug(x, y, litStrength, index) {
       const hoverY = y + Math.sin(globalTime * 4.5 + index * 2.1) * 3;
       const wingFlap = Math.sin(globalTime * 26 + index) * 0.35;
@@ -512,16 +632,14 @@
       ctx.save();
       ctx.translate(x, hoverY);
 
-      // Subtle light rim around bug so dark body/wings/legs stay distinct
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
-      ctx.lineWidth = 4.2;
+      ctx.strokeStyle = 'rgba(241, 245, 249, 0.38)';
+      ctx.lineWidth = 4.4;
       ctx.beginPath();
       ctx.ellipse(-2, 0, 12, 6.5, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Lantern glow on tail when lit
       if (litStrength > 0.05) {
-        const glowRadius = 11 + litStrength * 9;
+        const glowRadius = 11 + litStrength * 10;
         const glow = ctx.createRadialGradient(-9, 0, 1, -9, 0, glowRadius);
         glow.addColorStop(0, 'rgba(250, 204, 21, ' + (0.95 * litStrength) + ')');
         glow.addColorStop(0.5, 'rgba(163, 230, 53, ' + (0.55 * litStrength) + ')');
@@ -532,7 +650,6 @@
         ctx.fill();
       }
 
-      // Little dark legs
       ctx.strokeStyle = '#000000';
       ctx.lineWidth = 1.8;
       for (const lx of [-4, 1, 5]) {
@@ -542,7 +659,6 @@
         ctx.stroke();
       }
 
-      // Wing covers / delicate wings
       ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
       ctx.strokeStyle = '#000000';
       ctx.lineWidth = 1.5;
@@ -551,7 +667,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Body (dark thorax + glowing/dim tail tip)
       ctx.fillStyle = '#1e293b';
       ctx.strokeStyle = '#000000';
       ctx.lineWidth = 2;
@@ -560,14 +675,12 @@
       ctx.fill();
       ctx.stroke();
 
-      // Tail lantern segment
       ctx.fillStyle = litStrength > 0.15 ? '#bef264' : '#3f6212';
       ctx.beginPath();
       ctx.ellipse(-7.5, 0, 5.2, 4.2, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Head + antennae
       ctx.fillStyle = '#000000';
       ctx.beginPath();
       ctx.arc(10, 0, 3.6, 0, Math.PI * 2);
@@ -591,56 +704,65 @@
       ctx.scale(visitor.dir, 1);
 
       if (visitor.kind === 'butterfly') {
+        // 2x larger butterfly with bold illustrated outlines and wing spots
+        const s = 2.0;
         const flap = Math.cos(visitor.phase);
-        const wingSpanY = Math.max(4, Math.abs(flap) * 18);
+        const wingSpanY = Math.max(4, Math.abs(flap) * 18) * s;
 
-        // Light rim around butterfly
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
-        ctx.lineWidth = 4;
+        // Subtle light rim
+        ctx.strokeStyle = 'rgba(241, 245, 249, 0.36)';
+        ctx.lineWidth = 5;
         ctx.beginPath();
-        ctx.ellipse(-2, -wingSpanY * 0.55, 13, wingSpanY * 0.65, -0.2, 0, Math.PI * 2);
-        ctx.ellipse(-3, wingSpanY * 0.55, 10, wingSpanY * 0.5, 0.25, 0, Math.PI * 2);
+        ctx.ellipse(-2 * s, -wingSpanY * 0.55, 13 * s, wingSpanY * 0.65, -0.2, 0, Math.PI * 2);
+        ctx.ellipse(-3 * s, wingSpanY * 0.55, 10 * s, wingSpanY * 0.5, 0.25, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Colored wings with black outline
+        // Wings with black outline
         ctx.fillStyle = visitor.wingColor;
         ctx.strokeStyle = '#000000';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 3;
 
         ctx.beginPath();
-        ctx.ellipse(-2, -wingSpanY * 0.55, 13, wingSpanY * 0.65, -0.2, 0, Math.PI * 2);
+        ctx.ellipse(-2 * s, -wingSpanY * 0.55, 13 * s, wingSpanY * 0.65, -0.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.ellipse(-3, wingSpanY * 0.55, 10, wingSpanY * 0.5, 0.25, 0, Math.PI * 2);
+        ctx.ellipse(-3 * s, wingSpanY * 0.55, 10 * s, wingSpanY * 0.5, 0.25, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+
+        // Simple wing spots for illustrated charm
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.beginPath();
+        ctx.arc(-5 * s, -wingSpanY * 0.55, 3.2 * s, 0, Math.PI * 2);
+        ctx.arc(-5 * s, wingSpanY * 0.55, 2.3 * s, 0, Math.PI * 2);
+        ctx.fill();
 
         // Body & antennae
         ctx.fillStyle = '#0f172a';
         ctx.beginPath();
-        ctx.ellipse(0, 0, 11, 3.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 11 * s, 3.4 * s, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
-        ctx.moveTo(9, -2);
-        ctx.quadraticCurveTo(16, -9, 19, -11);
-        ctx.moveTo(9, 2);
-        ctx.quadraticCurveTo(16, 9, 19, 11);
+        ctx.moveTo(9 * s, -2 * s);
+        ctx.quadraticCurveTo(16 * s, -9 * s, 19 * s, -11 * s);
+        ctx.moveTo(9 * s, 2 * s);
+        ctx.quadraticCurveTo(16 * s, 9 * s, 19 * s, 11 * s);
         ctx.stroke();
       } else {
         // Fly
         const buzz = Math.sin(visitor.phase * 1.4) * 5;
 
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+        ctx.strokeStyle = 'rgba(241, 245, 249, 0.36)';
         ctx.lineWidth = 3.5;
         ctx.beginPath();
         ctx.ellipse(0, 0, 9, 6, 0, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Translucent wings
         ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
         ctx.strokeStyle = '#000000';
         ctx.lineWidth = 1.5;
@@ -649,7 +771,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // Legs
         ctx.beginPath();
         ctx.moveTo(-3, 4);
         ctx.lineTo(-5, 9);
@@ -659,14 +780,12 @@
         ctx.lineTo(7, 9);
         ctx.stroke();
 
-        // Body
         ctx.fillStyle = '#1e293b';
         ctx.beginPath();
         ctx.ellipse(0, 0, 7.5, 5, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // Reddish eye
         ctx.fillStyle = '#ef4444';
         ctx.beginPath();
         ctx.arc(5, -1.5, 2.2, 0, Math.PI * 2);
@@ -679,14 +798,13 @@
     function drawClockExtras() {
       const info = getTimeInfo();
 
-      // Smooth pulse matching the 1-second colon beat
       const beatPhase = (info.ms % 1000) / 1000;
       const litStrength = beatPhase < 0.5 ? Math.sin((beatPhase / 0.5) * Math.PI) : 0.08;
 
       drawLightningBug(COLON_X, DIGIT_TOP + DIGIT_H * 0.34, litStrength, 0);
       drawLightningBug(COLON_X, DIGIT_TOP + DIGIT_H * 0.68, litStrength, 1);
 
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = '#e2e8f0';
       ctx.font = 'bold 20px "Courier New", Courier, monospace';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
@@ -700,8 +818,7 @@
 
       update(dt);
 
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(leafCanvas, 0, 0);
 
       drawClockExtras();
       for (let i = 0; i < centipedes.length; i++) {
