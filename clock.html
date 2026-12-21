@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Centipede Leaf Clock</title>
+  <title>Pac-Man Ghost Clock</title>
   <style>
     * {
       box-sizing: border-box;
@@ -15,7 +15,7 @@
     html, body {
       width: 100%;
       height: 100%;
-      background-color: #091410;
+      background-color: #050507;
       overflow: hidden;
       font-family: 'Courier New', Courier, monospace;
     }
@@ -33,17 +33,16 @@
       z-index: 10;
     }
     button {
-      background: rgba(15, 23, 42, 0.55);
-      color: #f1f5f9;
-      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(25, 35, 95, 0.75);
+      color: #f8fafc;
+      border: 1px solid rgba(96, 165, 250, 0.55);
       padding: 7px 11px;
       border-radius: 6px;
       font-size: 12px;
       cursor: pointer;
     }
     button:active {
-      background: rgba(255, 255, 255, 0.28);
-      color: #ffffff;
+      background: rgba(59, 130, 246, 0.55);
     }
   </style>
 </head>
@@ -52,7 +51,7 @@
   <div class="controls">
     <button id="btn1Min">Test +1m</button>
     <button id="btn10am">Test 9:59→10:00</button>
-    <button id="btnVisitor">Test Visitor</button>
+    <button id="btnLap">Test 5m Lap</button>
   </div>
   <canvas id="stage"></canvas>
 
@@ -65,297 +64,171 @@
     canvas.width = W;
     canvas.height = H;
 
-    // Pre-render the giant illustrated leaf once into an offscreen canvas for smooth playback
-    const leafCanvas = document.createElement('canvas');
-    leafCanvas.width = W;
-    leafCanvas.height = H;
-    const lctx = leafCanvas.getContext('2d');
+    // Grid metrics matching the pixel-ghost digit layout
+    const CELL = 52;
+    const GRID_COLS = Math.ceil(W / CELL);
+    const GRID_ROWS = Math.ceil(H / CELL);
 
-    function buildLeafBackground() {
-      // Deep shady forest backdrop behind the giant leaf
-      const bgGrad = lctx.createRadialGradient(W * 0.5, H * 0.5, 160, W * 0.5, H * 0.5, 620);
-      bgGrad.addColorStop(0, '#132a20');
-      bgGrad.addColorStop(1, '#07110d');
-      lctx.fillStyle = bgGrad;
-      lctx.fillRect(0, 0, W, H);
-
-      // Subtle soft shadow under the giant leaf
-      lctx.save();
-      lctx.translate(8, 12);
-      lctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-      traceLeafShape(lctx);
-      lctx.fill();
-      lctx.restore();
-
-      // Main giant leaf fill (muted deep olive-teal green so bright green/blue/red/yellow centipedes pop)
-      lctx.save();
-      traceLeafShape(lctx);
-      const leafGrad = lctx.createLinearGradient(60, 40, W - 40, H - 30);
-      leafGrad.addColorStop(0, '#1b4d3e');
-      leafGrad.addColorStop(0.5, '#174438');
-      leafGrad.addColorStop(1, '#12372d');
-      lctx.fillStyle = leafGrad;
-      lctx.fill();
-
-      // Clip inside leaf for two-tone shading and veins
-      lctx.clip();
-
-      // Slightly darker lower half for illustrated dimension
-      lctx.fillStyle = 'rgba(5, 22, 18, 0.28)';
-      lctx.beginPath();
-      lctx.moveTo(0, H * 0.52);
-      lctx.quadraticCurveTo(W * 0.48, H * 0.46, W, H * 0.48);
-      lctx.lineTo(W, H);
-      lctx.lineTo(0, H);
-      lctx.closePath();
-      lctx.fill();
-
-      // Soft bright highlight along upper edge
-      lctx.strokeStyle = 'rgba(134, 239, 172, 0.16)';
-      lctx.lineWidth = 10;
-      traceLeafShape(lctx);
-      lctx.stroke();
-
-      // Center midrib stem (dark illustrated outline + subtle inner line)
-      lctx.lineCap = 'round';
-      lctx.strokeStyle = '#071410';
-      lctx.lineWidth = 11;
-      lctx.beginPath();
-      lctx.moveTo(0, H * 0.51);
-      lctx.quadraticCurveTo(W * 0.5, H * 0.46, W * 0.96, H * 0.49);
-      lctx.stroke();
-
-      lctx.strokeStyle = '#2d6a54';
-      lctx.lineWidth = 4;
-      lctx.beginPath();
-      lctx.moveTo(0, H * 0.506);
-      lctx.quadraticCurveTo(W * 0.5, H * 0.456, W * 0.95, H * 0.487);
-      lctx.stroke();
-
-      // Side veins curving outward (illustrated dark lines matching the bugs)
-      const veinOffsets = [0.14, 0.27, 0.40, 0.53, 0.66, 0.79];
-      for (let i = 0; i < veinOffsets.length; i++) {
-        const vx = W * veinOffsets[i];
-        const vy = H * (0.49 - Math.sin(veinOffsets[i] * Math.PI) * 0.02);
-
-        // Upper vein
-        lctx.strokeStyle = 'rgba(7, 20, 16, 0.72)';
-        lctx.lineWidth = 4.5;
-        lctx.beginPath();
-        lctx.moveTo(vx, vy);
-        lctx.quadraticCurveTo(vx + 55, vy - 110, vx + 135, vy - 235);
-        lctx.stroke();
-
-        lctx.strokeStyle = 'rgba(134, 239, 172, 0.12)';
-        lctx.lineWidth = 1.8;
-        lctx.beginPath();
-        lctx.moveTo(vx + 2, vy - 2);
-        lctx.quadraticCurveTo(vx + 57, vy - 112, vx + 137, vy - 237);
-        lctx.stroke();
-
-        // Lower vein
-        lctx.strokeStyle = 'rgba(7, 20, 16, 0.72)';
-        lctx.lineWidth = 4.5;
-        lctx.beginPath();
-        lctx.moveTo(vx - 8, vy + 2);
-        lctx.quadraticCurveTo(vx + 48, vy + 115, vx + 128, vy + 245);
-        lctx.stroke();
-
-        lctx.strokeStyle = 'rgba(134, 239, 172, 0.10)';
-        lctx.lineWidth = 1.8;
-        lctx.beginPath();
-        lctx.moveTo(vx - 6, vy + 4);
-        lctx.quadraticCurveTo(vx + 50, vy + 117, vx + 130, vy + 247);
-        lctx.stroke();
-      }
-
-      lctx.restore();
-
-      // Crisp black illustrated outline around the entire giant leaf
-      lctx.strokeStyle = '#040a08';
-      lctx.lineWidth = 6;
-      traceLeafShape(lctx);
-      lctx.stroke();
-    }
-
-    function traceLeafShape(c) {
-      c.beginPath();
-      c.moveTo(-25, H * 0.51);
-      // Top curve of the giant leaf
-      c.bezierCurveTo(W * 0.18, -12, W * 0.72, -16, W * 0.99, H * 0.49);
-      // Bottom curve back to the stem
-      c.bezierCurveTo(W * 0.73, H + 18, W * 0.18, H + 16, -25, H * 0.51);
-      c.closePath();
-    }
-
-    buildLeafBackground();
-
-    // 4 digit slots: [H1, H2, M1, M2]
-    const SLOT_X = [155, 325, 555, 725];
-    const DIGIT_TOP = 165;
-    const DIGIT_W = 116;
-    const DIGIT_H = 240;
-    const COLON_X = 508;
-
-    // Palette per slot: bright green, blue, red, yellow
-    const PALETTES = [
-      { body: '#4ade80', highlight: '#bbf7d0' }, // Bright Green (pops off dark teal leaf)
-      { body: '#3b82f6', highlight: '#93c5fd' }, // Blue
-      { body: '#ef4444', highlight: '#fca5a5' }, // Red
-      { body: '#eab308', highlight: '#fde047' }  // Yellow
+    const SLOT_ORIGINS = [
+      { x: 104, y: 156 }, // H1 (Orange)
+      { x: 260, y: 156 }, // H2 (Red)
+      { x: 572, y: 156 }, // M1 (Pink)
+      { x: 778, y: 156 }  // M2 (Cyan/Blue)
     ];
 
-    const NUM_SEGMENTS = 26;
+    const SLOT_COLORS = [
+      '#f59e0b', // Blinky/Clyde-style orange
+      '#ef4444', // Red
+      '#f472b6', // Pink
+      '#38bdf8'  // Cyan/Blue
+    ];
 
-    const DIGIT_PATHS = {
+    // 3x5 pixel-font bitmaps for digits 0-9
+    const GLYPHS = {
       '0': [
-        [0.5, 0.04], [0.85, 0.12], [0.95, 0.35], [0.95, 0.65],
-        [0.85, 0.88], [0.5, 0.96], [0.15, 0.88], [0.05, 0.65],
-        [0.05, 0.35], [0.15, 0.12], [0.5, 0.04]
+        '111',
+        '101',
+        '101',
+        '101',
+        '111'
       ],
       '1': [
-        [0.42, 0.24], [0.50, 0.12], [0.57, 0.08], [0.56, 0.28],
-        [0.53, 0.52], [0.51, 0.76], [0.49, 0.94]
+        '100',
+        '100',
+        '100',
+        '100',
+        '100'
       ],
       '2': [
-        [0.1, 0.2], [0.35, 0.05], [0.75, 0.05], [0.92, 0.22],
-        [0.82, 0.45], [0.45, 0.68], [0.08, 0.95], [0.5, 0.95],
-        [0.92, 0.95]
+        '111',
+        '001',
+        '111',
+        '100',
+        '111'
       ],
       '3': [
-        [0.1, 0.08], [0.55, 0.05], [0.9, 0.18], [0.82, 0.42],
-        [0.45, 0.5], [0.85, 0.58], [0.92, 0.82], [0.6, 0.96],
-        [0.1, 0.9]
+        '111',
+        '001',
+        '111',
+        '001',
+        '111'
       ],
       '4': [
-        [0.82, 0.95], [0.82, 0.58], [0.82, 0.06], [0.42, 0.45],
-        [0.08, 0.62], [0.5, 0.62], [0.94, 0.62]
+        '101',
+        '101',
+        '111',
+        '001',
+        '001'
       ],
       '5': [
-        [0.9, 0.06], [0.45, 0.06], [0.12, 0.08], [0.1, 0.44],
-        [0.55, 0.44], [0.9, 0.56], [0.9, 0.84], [0.55, 0.96],
-        [0.1, 0.88]
+        '111',
+        '100',
+        '111',
+        '001',
+        '111'
       ],
       '6': [
-        [0.82, 0.1], [0.42, 0.06], [0.1, 0.28], [0.08, 0.68],
-        [0.25, 0.94], [0.72, 0.94], [0.92, 0.72], [0.72, 0.5],
-        [0.25, 0.5], [0.08, 0.68]
+        '111',
+        '100',
+        '111',
+        '101',
+        '111'
       ],
       '7': [
-        [0.08, 0.06], [0.5, 0.06], [0.92, 0.06], [0.74, 0.38],
-        [0.56, 0.68], [0.42, 0.95]
+        '111',
+        '001',
+        '001',
+        '001',
+        '001'
       ],
       '8': [
-        [0.5, 0.5], [0.85, 0.36], [0.85, 0.12], [0.5, 0.05],
-        [0.15, 0.12], [0.15, 0.36], [0.5, 0.5], [0.88, 0.65],
-        [0.88, 0.9], [0.5, 0.96], [0.12, 0.9], [0.12, 0.65],
-        [0.5, 0.5]
+        '111',
+        '101',
+        '111',
+        '101',
+        '111'
       ],
       '9': [
-        [0.15, 0.88], [0.55, 0.94], [0.88, 0.72], [0.9, 0.3],
-        [0.72, 0.06], [0.25, 0.06], [0.08, 0.28], [0.25, 0.5],
-        [0.72, 0.5], [0.9, 0.3]
+        '111',
+        '101',
+        '111',
+        '001',
+        '111'
       ]
     };
 
-    function sampleDigitPoints(char, count) {
-      const pts = DIGIT_PATHS[char];
-      if (!pts || pts.length < 2) return [];
-
-      const segLengths = [];
-      let totalLen = 0;
-      for (let i = 0; i < pts.length - 1; i++) {
-        const dx = (pts[i + 1][0] - pts[i][0]) * DIGIT_W;
-        const dy = (pts[i + 1][1] - pts[i][1]) * DIGIT_H;
-        const len = Math.hypot(dx, dy);
-        segLengths.push(len);
-        totalLen += len;
-      }
-
-      const sampled = [];
-      for (let k = 0; k < count; k++) {
-        const t = count === 1 ? 0 : k / (count - 1);
-        let targetDist = t * totalLen;
-        let placed = false;
-
-        for (let i = 0; i < segLengths.length; i++) {
-          if (targetDist <= segLengths[i] || i === segLengths.length - 1) {
-            const ratio = segLengths[i] > 0 ? Math.max(0, Math.min(1, targetDist / segLengths[i])) : 0;
-            const nx = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * ratio;
-            const ny = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * ratio;
-            sampled.push({ x: nx * DIGIT_W, y: ny * DIGIT_H });
-            placed = true;
-            break;
+    function getDigitCells(slotIndex, char) {
+      const glyph = GLYPHS[char];
+      if (!glyph) return [];
+      const origin = SLOT_ORIGINS[slotIndex];
+      const spacingX = 52;
+      const spacingY = 54;
+      const cells = [];
+      for (let r = 0; r < 5; r++) {
+        for (let c = 0; c < 3; c++) {
+          if (glyph[r][c] === '1') {
+            cells.push({
+              id: slotIndex + ':' + r + ':' + c,
+              x: origin.x + c * spacingX,
+              y: origin.y + r * spacingY
+            });
           }
-          targetDist -= segLengths[i];
-        }
-        if (!placed) {
-          const last = pts[pts.length - 1];
-          sampled.push({ x: last[0] * DIGIT_W, y: last[1] * DIGIT_H });
         }
       }
-      return sampled;
+      return cells;
     }
 
-    function createCentipede(slotIndex, startActive, enterFromSide) {
-      const palette = PALETTES[slotIndex];
-      const offscreenX = slotIndex < 2 ? -180 : W + 180;
-      const segs = [];
-      for (let i = 0; i < NUM_SEGMENTS; i++) {
-        segs.push({
-          x: startActive ? SLOT_X[slotIndex] + DIGIT_W * 0.5 : offscreenX - i * 10,
-          y: startActive ? DIGIT_TOP + DIGIT_H * 0.5 : DIGIT_TOP + DIGIT_H * 0.5 + (i % 3 - 1) * 8,
-          tx: SLOT_X[slotIndex] + DIGIT_W * 0.5,
-          ty: DIGIT_TOP + DIGIT_H * 0.5
-        });
-      }
+    function createGhost(id, slotIndex, x, y, tx, ty, state) {
       return {
+        id,
         slotIndex,
-        palette,
-        active: startActive,
-        entering: enterFromSide,
-        exiting: false,
-        segs
+        x,
+        y,
+        startX: x,
+        startY: y,
+        tx,
+        ty,
+        state, // 'idle', 'entering', 'exiting', 'moving'
+        eyeX: 0,
+        eyeY: 0,
+        eyeTimer: 0.6 + Math.random() * 2.2,
+        phase: Math.random() * Math.PI * 2
       };
     }
 
-    let centipedes = [
-      createCentipede(0, false, false),
-      createCentipede(1, true, false),
-      createCentipede(2, true, false),
-      createCentipede(3, true, false)
-    ];
-
+    let ghosts = [];
     let timeOffsetMs = 0;
-    let currentDigits = [' ', ' ', ' ', ' '];
-    let ampmText = 'AM';
     let lastMinute = -1;
+    let lastFiveMinLapKey = '';
     let globalTime = 0;
 
-    function randomVisitorIntervalSec() {
-      return 300 + Math.random() * 600;
+    // 7-second minute transition state
+    let transitionTimer = 0;
+    const TRANSITION_DURATION = 7.0;
+
+    // Every-5-minute Pac-Man lap state
+    let pacmanLap = null; // { t: 0..1, points: [{x,y}, ...] }
+
+    function buildLapWaypoints() {
+      const left = 54;
+      const right = 970;
+      const top = 110;
+      const bottom = 505;
+      return [
+        { x: -40, y: bottom },
+        { x: left, y: bottom },
+        { x: left, y: top },
+        { x: right, y: top },
+        { x: right, y: bottom },
+        { x: W + 40, y: bottom }
+      ];
     }
 
-    let nextVisitorCountdown = randomVisitorIntervalSec();
-    let visitor = null;
-
-    function spawnVisitor() {
-      const kind = Math.random() < 0.6 ? 'butterfly' : 'fly';
-      const fromLeft = Math.random() < 0.5;
-      const startX = fromLeft ? -90 : W + 90;
-      const startY = 135 + Math.random() * (H - 250);
-      const speed = kind === 'butterfly' ? 76 + Math.random() * 20 : 155 + Math.random() * 45;
-      const wingColors = ['#f472b6', '#fb923c', '#38bdf8', '#c084fc'];
-
-      visitor = {
-        kind,
-        x: startX,
-        y: startY,
-        baseY: startY,
-        speed,
-        dir: fromLeft ? 1 : -1,
-        phase: Math.random() * Math.PI * 2,
-        wingColor: wingColors[Math.floor(Math.random() * wingColors.length)]
+    function startPacmanLap() {
+      pacmanLap = {
+        progress: 0,
+        duration: 6.5,
+        points: buildLapWaypoints()
       };
     }
 
@@ -363,7 +236,6 @@
       const now = new Date(Date.now() + timeOffsetMs);
       let h = now.getHours();
       const m = now.getMinutes();
-      const ms = now.getMilliseconds();
       const ampm = h >= 12 ? 'PM' : 'AM';
       h = h % 12;
       if (h === 0) h = 12;
@@ -371,67 +243,88 @@
       const mStr = m < 10 ? '0' + m : '' + m;
       return {
         digits: [hStr[0], hStr[1], mStr[0], mStr[1]],
+        hour12: h,
         minutes: m,
-        ampm,
-        ms
+        ampm
       };
     }
 
-    function setTargetsForDigits(digits) {
-      for (let i = 0; i < 4; i++) {
-        const ch = digits[i];
-        const c = centipedes[i];
-        const wasActive = c.active;
-
-        if (!ch || ch === ' ') {
-          if (wasActive) {
-            c.exiting = true;
-            c.entering = false;
-            c.active = false;
-            const exitX = i < 2 ? -220 : W + 220;
-            for (let s = 0; s < NUM_SEGMENTS; s++) {
-              c.segs[s].tx = exitX - (i < 2 ? s * 12 : -s * 12);
-              c.segs[s].ty = DIGIT_TOP + DIGIT_H * 0.55 + Math.sin(s * 0.5) * 14;
-            }
-          }
-        } else {
-          if (!wasActive) {
-            const startX = i < 2 ? -180 : W + 180;
-            for (let s = 0; s < NUM_SEGMENTS; s++) {
-              c.segs[s].x = startX - (i < 2 ? s * 11 : -s * 11);
-              c.segs[s].y = DIGIT_TOP + DIGIT_H * 0.5 + Math.cos(s * 0.6) * 12;
-            }
-            c.entering = true;
-          } else {
-            c.entering = false;
-          }
-          c.exiting = false;
-          c.active = true;
-
-          const pts = sampleDigitPoints(ch, NUM_SEGMENTS);
-          for (let s = 0; s < NUM_SEGMENTS; s++) {
-            c.segs[s].tx = SLOT_X[i] + pts[s].x;
-            c.segs[s].ty = DIGIT_TOP + pts[s].y;
-          }
+    function applyDigits(digits, animate) {
+      const nextTargets = [];
+      for (let s = 0; s < 4; s++) {
+        const cells = getDigitCells(s, digits[s]);
+        for (let i = 0; i < cells.length; i++) {
+          nextTargets.push({ slotIndex: s, x: cells[i].x, y: cells[i].y });
         }
       }
+
+      if (!animate) {
+        ghosts = nextTargets.map((t, idx) =>
+          createGhost('g_' + idx, t.slotIndex, t.x, t.y, t.x, t.y, 'idle')
+        );
+        return;
+      }
+
+      // Match existing idle/active ghosts to new targets; extra ones exit along grid; missing ones enter
+      const used = new Set();
+      const updated = [];
+
+      for (let i = 0; i < nextTargets.length; i++) {
+        const t = nextTargets[i];
+        let bestIdx = -1;
+        let bestDist = Infinity;
+
+        for (let g = 0; g < ghosts.length; g++) {
+          if (used.has(g) || ghosts[g].state === 'exiting') continue;
+          const d = Math.hypot(ghosts[g].x - t.x, ghosts[g].y - t.y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = g;
+          }
+        }
+
+        if (bestIdx !== -1) {
+          used.add(bestIdx);
+          const g = ghosts[bestIdx];
+          g.slotIndex = t.slotIndex;
+          g.startX = g.x;
+          g.startY = g.y;
+          g.tx = t.x;
+          g.ty = t.y;
+          g.state = 'moving';
+          updated.push(g);
+        } else {
+          const fromLeft = t.slotIndex < 2;
+          const startX = fromLeft ? -CELL : W + CELL;
+          const startY = t.y;
+          const g = createGhost('g_in_' + i + '_' + Math.random(), t.slotIndex, startX, startY, t.x, t.y, 'entering');
+          updated.push(g);
+        }
+      }
+
+      // Unmatched ghosts turn blue and exit off-screen following the grid
+      for (let g = 0; g < ghosts.length; g++) {
+        if (!used.has(g)) {
+          const ghost = ghosts[g];
+          const toLeft = ghost.slotIndex < 2;
+          ghost.startX = ghost.x;
+          ghost.startY = ghost.y;
+          ghost.tx = toLeft ? -CELL * 1.4 : W + CELL * 1.4;
+          ghost.ty = ghost.y;
+          ghost.state = 'exiting';
+          updated.push(ghost);
+        }
+      }
+
+      ghosts = updated;
+      transitionTimer = TRANSITION_DURATION;
     }
 
     (function init() {
       const info = getTimeInfo();
-      currentDigits = [...info.digits];
-      ampmText = info.ampm;
       lastMinute = info.minutes;
-      setTargetsForDigits(currentDigits);
-      for (let i = 0; i < 4; i++) {
-        const c = centipedes[i];
-        if (c.active) {
-          for (let s = 0; s < NUM_SEGMENTS; s++) {
-            c.segs[s].x = c.segs[s].tx;
-            c.segs[s].y = c.segs[s].ty;
-          }
-        }
-      }
+      lastFiveMinLapKey = info.hour12 + ':' + info.minutes;
+      applyDigits(info.digits, false);
     })();
 
     document.getElementById('btn1Min').addEventListener('click', () => {
@@ -441,18 +334,143 @@
     document.getElementById('btn10am').addEventListener('click', () => {
       const now = new Date(Date.now() + timeOffsetMs);
       const target = new Date(now.getTime());
-      target.setHours(10, 0, 0, 50);
+      target.setHours(9, 59, 0, 0);
       if (target.getTime() <= now.getTime()) {
         target.setDate(target.getDate() + 1);
       }
       timeOffsetMs += (target.getTime() - now.getTime());
     });
 
-    document.getElementById('btnVisitor').addEventListener('click', () => {
-      if (!visitor) {
-        spawnVisitor();
-      }
+    document.getElementById('btnLap').addEventListener('click', () => {
+      startPacmanLap();
     });
+
+    function drawMazeGridAndColon() {
+      // Dark grid lines matching the reference image
+      ctx.strokeStyle = '#18181b';
+      ctx.lineWidth = 2;
+      for (let x = 0; x <= W; x += CELL) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= H; y += CELL) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+
+      // Classic Pac-Man double-line colon frames between hours and minutes
+      const colonX = 486;
+      const boxes = [228, 356];
+      for (let i = 0; i < boxes.length; i++) {
+        const by = boxes[i];
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(colonX, by, 44, 44);
+
+        ctx.strokeStyle = '#93c5fd';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(colonX + 8, by + 8, 28, 28);
+      }
+    }
+
+    function drawPixelGhost(g) {
+      const inTransition = transitionTimer > 0 && g.state !== 'idle';
+      const blinkPhase = Math.floor(globalTime * 8) % 2 === 0;
+      const nearEnd = transitionTimer > 0 && transitionTimer < 2.2;
+
+      let fill = SLOT_COLORS[g.slotIndex];
+      if (inTransition) {
+        if (nearEnd) {
+          fill = blinkPhase ? '#2563eb' : '#f8fafc';
+        } else {
+          fill = '#2563eb';
+        }
+      }
+
+      const px = 4; // Pixel block size
+      const cx = g.x;
+      const cy = g.y;
+      const wave = Math.floor(globalTime * 6 + g.phase) % 2;
+
+      // Pixel-art ghost silhouette (11x11 grid centered on cx, cy)
+      const map = [
+        '....XXX....',
+        '..XXXXXXX..',
+        '.XXXXXXXXX.',
+        '.XXXXXXXXX.',
+        'XXXXXXXXXXX',
+        'XXXXXXXXXXX',
+        'XXXXXXXXXXX',
+        'XXXXXXXXXXX',
+        'XXXXXXXXXXX',
+        wave === 0 ? 'X.XXX.XXX.X' : 'XXX.X.X.XXX',
+        wave === 0 ? 'X..X...X..X' : 'X..X...X..X'
+      ];
+
+      ctx.fillStyle = fill;
+      const startX = cx - (map[0].length * px) / 2;
+      const startY = cy - (map.length * px) / 2;
+
+      for (let r = 0; r < map.length; r++) {
+        for (let c = 0; c < map[r].length; c++) {
+          if (map[r][c] === 'X') {
+            ctx.fillRect(startX + c * px, startY + r * px, px, px);
+          }
+        }
+      }
+
+      // Eyes (white sclera + individually moving dark pupils)
+      const eyeOffsetX = inTransition ? 0 : g.eyeX * 2.2;
+      const eyeOffsetY = inTransition ? 0 : g.eyeY * 2.2;
+
+      const eyes = [
+        { x: cx - 8, y: cy - 4 },
+        { x: cx + 4, y: cy - 4 }
+      ];
+
+      for (let i = 0; i < eyes.length; i++) {
+        const ex = eyes[i].x;
+        const ey = eyes[i].y;
+        ctx.fillStyle = inTransition ? '#fecaca' : '#ffffff';
+        ctx.fillRect(ex, ey, 8, 9);
+
+        ctx.fillStyle = inTransition ? '#ef4444' : '#0f172a';
+        ctx.fillRect(ex + 2 + eyeOffsetX, ey + 2 + eyeOffsetY, 4, 5);
+      }
+    }
+
+    function drawPacmanLap() {
+      if (!pacmanLap) return;
+      const pts = pacmanLap.points;
+      const totalSegs = pts.length - 1;
+      const scaled = pacmanLap.progress * totalSegs;
+      const segIdx = Math.min(totalSegs - 1, Math.floor(scaled));
+      const localT = scaled - segIdx;
+
+      const a = pts[segIdx];
+      const b = pts[segIdx + 1];
+      const x = a.x + (b.x - a.x) * localT;
+      const y = a.y + (b.y - a.y) * localT;
+      const angle = Math.atan2(b.y - a.y, b.x - a.x);
+
+      const mouth = 0.12 + Math.abs(Math.sin(globalTime * 14)) * 0.24;
+      const radius = 26;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, radius, mouth * Math.PI, (2 - mouth) * Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
 
     function update(dt) {
       globalTime += dt;
@@ -460,355 +478,71 @@
 
       if (info.minutes !== lastMinute) {
         lastMinute = info.minutes;
-        currentDigits = [...info.digits];
-        ampmText = info.ampm;
-        setTargetsForDigits(currentDigits);
-      }
+        applyDigits(info.digits, true);
 
-      for (let i = 0; i < 4; i++) {
-        const c = centipedes[i];
-        if (!c.active && !c.exiting) continue;
-
-        const speed = c.entering || c.exiting ? 6.5 : 4.2;
-        for (let s = 0; s < NUM_SEGMENTS; s++) {
-          const seg = c.segs[s];
-          const wiggle = (c.active && !c.entering) ? Math.sin(globalTime * 6 + s * 0.45 + i) * 1.4 : 0;
-          const goalX = seg.tx;
-          const goalY = seg.ty + wiggle;
-
-          const blend = Math.min(1, dt * speed);
-          seg.x += (goalX - seg.x) * blend;
-          seg.y += (goalY - seg.y) * blend;
+        const lapKey = info.hour12 + ':' + info.minutes;
+        if (info.minutes % 5 === 0 && lapKey !== lastFiveMinLapKey) {
+          lastFiveMinLapKey = lapKey;
+          startPacmanLap();
         }
       }
 
-      if (!visitor) {
-        nextVisitorCountdown -= dt;
-        if (nextVisitorCountdown <= 0) {
-          spawnVisitor();
-          nextVisitorCountdown = randomVisitorIntervalSec();
+      if (transitionTimer > 0) {
+        transitionTimer = Math.max(0, transitionTimer - dt);
+        const progress = 1 - transitionTimer / TRANSITION_DURATION;
+        const eased = progress < 0.5
+          ? 2 * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+
+        for (let i = 0; i < ghosts.length; i++) {
+          const g = ghosts[i];
+          if (g.state === 'moving' || g.state === 'entering' || g.state === 'exiting') {
+            // Follow grid orthogonally (horizontal first, then vertical)
+            const midX = g.tx;
+            const midY = g.startY;
+            if (eased < 0.5) {
+              const t = eased * 2;
+              g.x = g.startX + (midX - g.startX) * t;
+              g.y = g.startY + (midY - g.startY) * t;
+            } else {
+              const t = (eased - 0.5) * 2;
+              g.x = midX + (g.tx - midX) * t;
+              g.y = midY + (g.ty - midY) * t;
+            }
+          }
+        }
+
+        if (transitionTimer === 0) {
+          ghosts = ghosts.filter(g => g.state !== 'exiting');
+          for (let i = 0; i < ghosts.length; i++) {
+            ghosts[i].x = ghosts[i].tx;
+            ghosts[i].y = ghosts[i].ty;
+            ghosts[i].state = 'idle';
+          }
         }
       } else {
-        visitor.phase += dt * (visitor.kind === 'butterfly' ? 5.8 : 22);
-        visitor.x += visitor.dir * visitor.speed * dt;
-        if (visitor.kind === 'butterfly') {
-          visitor.y = visitor.baseY + Math.sin(globalTime * 1.65 + visitor.phase * 0.2) * 42;
-        } else {
-          visitor.y = visitor.baseY + Math.sin(globalTime * 7.5 + visitor.phase) * 14 + Math.cos(globalTime * 3.2) * 16;
-        }
-
-        if ((visitor.dir > 0 && visitor.x > W + 120) || (visitor.dir < 0 && visitor.x < -120)) {
-          visitor = null;
-        }
-      }
-    }
-
-    function drawCentipede(c) {
-      if (!c.active && !c.exiting) return;
-
-      const segs = c.segs;
-      const sizeBoost = 1.5;
-
-      const head = segs[0];
-      const neck = segs[1] || { x: head.x - 10, y: head.y };
-      const headAngle = Math.atan2(head.y - neck.y, head.x - neck.x);
-      const antTwitch = Math.sin(globalTime * 10 + c.slotIndex) * 0.18;
-
-      const legs = [];
-      for (let s = 1; s < segs.length - 1; s++) {
-        const curr = segs[s];
-        const prev = segs[s - 1];
-        const dx = prev.x - curr.x;
-        const dy = prev.y - curr.y;
-        const angle = Math.atan2(dy, dx);
-        const perp = angle + Math.PI / 2;
-
-        const legWave = Math.sin(globalTime * 14 + s * 1.1) * 5.5;
-        const legLen = 11.5;
-
-        for (const side of [-1, 1]) {
-          const hipX = curr.x + Math.cos(perp) * side * (6 * sizeBoost);
-          const hipY = curr.y + Math.sin(perp) * side * (6 * sizeBoost);
-          const footX = hipX + Math.cos(perp) * side * legLen + Math.cos(angle) * legWave;
-          const footY = hipY + Math.sin(perp) * side * legLen + Math.sin(angle) * legWave;
-          legs.push({ hipX, hipY, footX, footY });
+        // Normal state: each ghost randomly and individually moves its eyes
+        for (let i = 0; i < ghosts.length; i++) {
+          const g = ghosts[i];
+          g.eyeTimer -= dt;
+          if (g.eyeTimer <= 0) {
+            const dirs = [
+              [-1, 0], [1, 0], [0, -1], [0, 1], [0, 0]
+            ];
+            const pick = dirs[Math.floor(Math.random() * dirs.length)];
+            g.eyeX = pick[0];
+            g.eyeY = pick[1];
+            g.eyeTimer = 0.5 + Math.random() * 2.4;
+          }
         }
       }
 
-      const antennae = [];
-      for (const side of [-1, 1]) {
-        const antAngle = headAngle + side * 0.65 + antTwitch * side;
-        const startX = head.x + Math.cos(headAngle) * (6 * sizeBoost);
-        const startY = head.y + Math.sin(headAngle) * (6 * sizeBoost);
-        const midX = head.x + Math.cos(antAngle) * 11;
-        const midY = head.y + Math.sin(antAngle) * 11;
-        const tipX = midX + Math.cos(antAngle + side * 0.35) * 10;
-        const tipY = midY + Math.sin(antAngle + side * 0.35) * 10;
-        antennae.push({ startX, startY, midX, midY, tipX, tipY });
+      if (pacmanLap) {
+        pacmanLap.progress += dt / pacmanLap.duration;
+        if (pacmanLap.progress >= 1) {
+          pacmanLap = null;
+        }
       }
-
-      // 1. Subtle light rim around the entire creature
-      ctx.save();
-      ctx.strokeStyle = 'rgba(241, 245, 249, 0.36)';
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      ctx.lineWidth = 5.6;
-      for (const leg of legs) {
-        ctx.beginPath();
-        ctx.moveTo(leg.hipX, leg.hipY);
-        ctx.lineTo(leg.footX, leg.footY);
-        ctx.stroke();
-      }
-
-      for (const ant of antennae) {
-        ctx.beginPath();
-        ctx.moveTo(ant.startX, ant.startY);
-        ctx.lineTo(ant.midX, ant.midY);
-        ctx.lineTo(ant.tipX, ant.tipY);
-        ctx.stroke();
-      }
-
-      for (let s = segs.length - 1; s >= 0; s--) {
-        const seg = segs[s];
-        const isHead = (s === 0);
-        const radius = (isHead ? 10.5 : Math.max(6.5, 9.2 - s * 0.08)) * sizeBoost;
-        ctx.beginPath();
-        ctx.arc(seg.x, seg.y, radius + 2.8, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // 2. Black legs
-      ctx.strokeStyle = '#000000';
-      ctx.lineWidth = 2.6;
-      ctx.lineCap = 'round';
-      for (const leg of legs) {
-        ctx.beginPath();
-        ctx.moveTo(leg.hipX, leg.hipY);
-        ctx.lineTo(leg.footX, leg.footY);
-        ctx.stroke();
-      }
-
-      // 3. Body segments
-      for (let s = segs.length - 1; s >= 0; s--) {
-        const seg = segs[s];
-        const isHead = (s === 0);
-        const radius = (isHead ? 10.5 : Math.max(6.5, 9.2 - s * 0.08)) * sizeBoost;
-
-        ctx.beginPath();
-        ctx.arc(seg.x, seg.y, radius, 0, Math.PI * 2);
-        ctx.fillStyle = c.palette.body;
-        ctx.fill();
-
-        ctx.lineWidth = 2.8;
-        ctx.strokeStyle = '#000000';
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(seg.x - radius * 0.25, seg.y - radius * 0.25, radius * 0.35, 0, Math.PI * 2);
-        ctx.fillStyle = c.palette.highlight;
-        ctx.fill();
-      }
-
-      // 4. Black antennae
-      ctx.strokeStyle = '#000000';
-      ctx.lineWidth = 2.6;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      for (const ant of antennae) {
-        ctx.beginPath();
-        ctx.moveTo(ant.startX, ant.startY);
-        ctx.lineTo(ant.midX, ant.midY);
-        ctx.lineTo(ant.tipX, ant.tipY);
-        ctx.stroke();
-      }
-    }
-
-    function drawLightningBug(x, y, litStrength, index) {
-      const hoverY = y + Math.sin(globalTime * 4.5 + index * 2.1) * 3;
-      const wingFlap = Math.sin(globalTime * 26 + index) * 0.35;
-
-      ctx.save();
-      ctx.translate(x, hoverY);
-
-      ctx.strokeStyle = 'rgba(241, 245, 249, 0.38)';
-      ctx.lineWidth = 4.4;
-      ctx.beginPath();
-      ctx.ellipse(-2, 0, 12, 6.5, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      if (litStrength > 0.05) {
-        const glowRadius = 11 + litStrength * 10;
-        const glow = ctx.createRadialGradient(-9, 0, 1, -9, 0, glowRadius);
-        glow.addColorStop(0, 'rgba(250, 204, 21, ' + (0.95 * litStrength) + ')');
-        glow.addColorStop(0.5, 'rgba(163, 230, 53, ' + (0.55 * litStrength) + ')');
-        glow.addColorStop(1, 'rgba(163, 230, 53, 0)');
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(-9, 0, glowRadius, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.strokeStyle = '#000000';
-      ctx.lineWidth = 1.8;
-      for (const lx of [-4, 1, 5]) {
-        ctx.beginPath();
-        ctx.moveTo(lx, 4);
-        ctx.lineTo(lx - 2, 9);
-        ctx.stroke();
-      }
-
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
-      ctx.strokeStyle = '#000000';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(-1, -4 - Math.abs(wingFlap) * 3, 8, 4.2, -0.35 - wingFlap * 0.4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#1e293b';
-      ctx.strokeStyle = '#000000';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(2, 0, 7.5, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = litStrength > 0.15 ? '#bef264' : '#3f6212';
-      ctx.beginPath();
-      ctx.ellipse(-7.5, 0, 5.2, 4.2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#000000';
-      ctx.beginPath();
-      ctx.arc(10, 0, 3.6, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.moveTo(12, -2);
-      ctx.lineTo(17, -7);
-      ctx.moveTo(12, 2);
-      ctx.lineTo(17, 7);
-      ctx.stroke();
-
-      ctx.restore();
-    }
-
-    function drawVisitor() {
-      if (!visitor) return;
-
-      ctx.save();
-      ctx.translate(visitor.x, visitor.y);
-      ctx.scale(visitor.dir, 1);
-
-      if (visitor.kind === 'butterfly') {
-        // 2x larger butterfly with bold illustrated outlines and wing spots
-        const s = 2.0;
-        const flap = Math.cos(visitor.phase);
-        const wingSpanY = Math.max(4, Math.abs(flap) * 18) * s;
-
-        // Subtle light rim
-        ctx.strokeStyle = 'rgba(241, 245, 249, 0.36)';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.ellipse(-2 * s, -wingSpanY * 0.55, 13 * s, wingSpanY * 0.65, -0.2, 0, Math.PI * 2);
-        ctx.ellipse(-3 * s, wingSpanY * 0.55, 10 * s, wingSpanY * 0.5, 0.25, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Wings with black outline
-        ctx.fillStyle = visitor.wingColor;
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = 3;
-
-        ctx.beginPath();
-        ctx.ellipse(-2 * s, -wingSpanY * 0.55, 13 * s, wingSpanY * 0.65, -0.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.ellipse(-3 * s, wingSpanY * 0.55, 10 * s, wingSpanY * 0.5, 0.25, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Simple wing spots for illustrated charm
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-        ctx.beginPath();
-        ctx.arc(-5 * s, -wingSpanY * 0.55, 3.2 * s, 0, Math.PI * 2);
-        ctx.arc(-5 * s, wingSpanY * 0.55, 2.3 * s, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Body & antennae
-        ctx.fillStyle = '#0f172a';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 11 * s, 3.4 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.moveTo(9 * s, -2 * s);
-        ctx.quadraticCurveTo(16 * s, -9 * s, 19 * s, -11 * s);
-        ctx.moveTo(9 * s, 2 * s);
-        ctx.quadraticCurveTo(16 * s, 9 * s, 19 * s, 11 * s);
-        ctx.stroke();
-      } else {
-        // Fly
-        const buzz = Math.sin(visitor.phase * 1.4) * 5;
-
-        ctx.strokeStyle = 'rgba(241, 245, 249, 0.36)';
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 9, 6, 0, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.ellipse(-1, -5 - Math.abs(buzz) * 0.4, 7, 3.5, -0.4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(-3, 4);
-        ctx.lineTo(-5, 9);
-        ctx.moveTo(1, 4);
-        ctx.lineTo(1, 9);
-        ctx.moveTo(5, 4);
-        ctx.lineTo(7, 9);
-        ctx.stroke();
-
-        ctx.fillStyle = '#1e293b';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 7.5, 5, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = '#ef4444';
-        ctx.beginPath();
-        ctx.arc(5, -1.5, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.restore();
-    }
-
-    function drawClockExtras() {
-      const info = getTimeInfo();
-
-      const beatPhase = (info.ms % 1000) / 1000;
-      const litStrength = beatPhase < 0.5 ? Math.sin((beatPhase / 0.5) * Math.PI) : 0.08;
-
-      drawLightningBug(COLON_X, DIGIT_TOP + DIGIT_H * 0.34, litStrength, 0);
-      drawLightningBug(COLON_X, DIGIT_TOP + DIGIT_H * 0.68, litStrength, 1);
-
-      ctx.fillStyle = '#e2e8f0';
-      ctx.font = 'bold 20px "Courier New", Courier, monospace';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText(ampmText, 910, 24);
     }
 
     let lastTime = performance.now();
@@ -818,13 +552,24 @@
 
       update(dt);
 
-      ctx.drawImage(leafCanvas, 0, 0);
+      ctx.fillStyle = '#050507';
+      ctx.fillRect(0, 0, W, H);
 
-      drawClockExtras();
-      for (let i = 0; i < centipedes.length; i++) {
-        drawCentipede(centipedes[i]);
+      drawMazeGridAndColon();
+
+      for (let i = 0; i < ghosts.length; i++) {
+        drawPixelGhost(ghosts[i]);
       }
-      drawVisitor();
+
+      drawPacmanLap();
+
+      // Subtle AM/PM label in corner
+      const info = getTimeInfo();
+      ctx.fillStyle = '#93c5fd';
+      ctx.font = 'bold 20px "Courier New", Courier, monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillText(info.ampm, W - 24, 18);
 
       requestAnimationFrame(loop);
     }
