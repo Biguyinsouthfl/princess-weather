@@ -15,7 +15,7 @@
     html, body {
       width: 100%;
       height: 100%;
-      background-color: #050507;
+      background-color: #030306;
       overflow: hidden;
       font-family: 'Courier New', Courier, monospace;
     }
@@ -33,7 +33,7 @@
       z-index: 10;
     }
     button {
-      background: rgba(25, 35, 95, 0.75);
+      background: rgba(25, 35, 95, 0.78);
       color: #f8fafc;
       border: 1px solid rgba(96, 165, 250, 0.55);
       padding: 7px 11px;
@@ -64,10 +64,7 @@
     canvas.width = W;
     canvas.height = H;
 
-    // Grid metrics matching the pixel-ghost digit layout
     const CELL = 52;
-    const GRID_COLS = Math.ceil(W / CELL);
-    const GRID_ROWS = Math.ceil(H / CELL);
 
     const SLOT_ORIGINS = [
       { x: 104, y: 156 }, // H1 (Orange)
@@ -77,84 +74,144 @@
     ];
 
     const SLOT_COLORS = [
-      '#f59e0b', // Blinky/Clyde-style orange
+      '#f59e0b', // Orange
       '#ef4444', // Red
       '#f472b6', // Pink
       '#38bdf8'  // Cyan/Blue
     ];
 
+    // Lap lane coordinates shared by both the static baked maze dots and Pac-Man
+    const LAP_LEFT = 54;
+    const LAP_RIGHT = 970;
+    const LAP_TOP = 92;
+    const LAP_BOTTOM = 516;
+
+    // ---------------------------------------------------------
+    // Pre-baked static maze + Pac-Dots (drawn once at startup)
+    // ---------------------------------------------------------
+    const mazeCanvas = document.createElement('canvas');
+    mazeCanvas.width = W;
+    mazeCanvas.height = H;
+    const mctx = mazeCanvas.getContext('2d');
+
+    function drawDoubleWallBox(c, x, y, w, h, outerColor, innerColor) {
+      c.strokeStyle = outerColor;
+      c.lineWidth = 4;
+      c.strokeRect(x, y, w, h);
+
+      c.strokeStyle = innerColor;
+      c.lineWidth = 2;
+      c.strokeRect(x + 6, y + 6, w - 12, h - 12);
+    }
+
+    function buildStaticMaze() {
+      // Base background
+      mctx.fillStyle = '#030306';
+      mctx.fillRect(0, 0, W, H);
+
+      // Subtle dark grid behind everything
+      mctx.strokeStyle = '#111827';
+      mctx.lineWidth = 1.5;
+      for (let x = 0; x <= W; x += CELL) {
+        mctx.beginPath();
+        mctx.moveTo(x, 0);
+        mctx.lineTo(x, H);
+        mctx.stroke();
+      }
+      for (let y = 0; y <= H; y += CELL) {
+        mctx.beginPath();
+        mctx.moveTo(0, y);
+        mctx.lineTo(W, y);
+        mctx.stroke();
+      }
+
+      // Outer arcade border walls (classic Pac-Man blue) with side tunnel openings
+      const wallOuter = '#2563eb';
+      const wallInner = '#60a5fa';
+
+      mctx.strokeStyle = wallOuter;
+      mctx.lineWidth = 5;
+      mctx.strokeRect(18, 56, W - 36, H - 92);
+
+      mctx.strokeStyle = wallInner;
+      mctx.lineWidth = 2;
+      mctx.strokeRect(25, 63, W - 50, H - 106);
+
+      // Carve clean side tunnel openings for ghosts entering/exiting
+      mctx.fillStyle = '#030306';
+      mctx.fillRect(10, 140, 26, 265);
+      mctx.fillRect(W - 36, 140, 26, 265);
+      // Small side tunnel bumpers along the lap exit
+      mctx.fillRect(0, LAP_BOTTOM - 28, 34, 56);
+      mctx.fillRect(W - 34, LAP_BOTTOM - 28, 34, 56);
+
+      // Decorative inner maze pockets framing the clock area (keeps digits open & readable)
+      // Left-side accent divider below top lane
+      drawDoubleWallBox(mctx, 90, 444, 340, 34, wallOuter, wallInner);
+      // Right-side accent divider below top lane
+      drawDoubleWallBox(mctx, 594, 444, 340, 34, wallOuter, wallInner);
+      // Top thin accent bars framing hour & minute zones
+      drawDoubleWallBox(mctx, 90, 114, 340, 14, wallOuter, wallInner);
+      drawDoubleWallBox(mctx, 594, 114, 340, 14, wallOuter, wallInner);
+
+      // Classic Pac-Man double-line colon frames between hours and minutes
+      const colonX = 486;
+      const boxes = [228, 356];
+      for (let i = 0; i < boxes.length; i++) {
+        drawDoubleWallBox(mctx, colonX, boxes[i], 44, 44, '#2563eb', '#93c5fd');
+      }
+
+      // Pac-Dots along the outer lap lane
+      const dotColor = '#fde68a';
+      const dotStep = 44;
+
+      // Top & bottom horizontal dot lines
+      for (let x = LAP_LEFT; x <= LAP_RIGHT; x += dotStep) {
+        drawDot(mctx, x, LAP_TOP, dotColor, 3.6);
+        drawDot(mctx, x, LAP_BOTTOM, dotColor, 3.6);
+      }
+
+      // Left & right vertical dot lines
+      for (let y = LAP_TOP + dotStep; y < LAP_BOTTOM; y += dotStep) {
+        drawDot(mctx, LAP_LEFT, y, dotColor, 3.6);
+        drawDot(mctx, LAP_RIGHT, y, dotColor, 3.6);
+      }
+
+      // Classic larger Power Pellets at the four corners of the lap lane
+      const corners = [
+        [LAP_LEFT, LAP_TOP],
+        [LAP_RIGHT, LAP_TOP],
+        [LAP_LEFT, LAP_BOTTOM],
+        [LAP_RIGHT, LAP_BOTTOM]
+      ];
+      for (let i = 0; i < corners.length; i++) {
+        drawDot(mctx, corners[i][0], corners[i][1], '#fef08a', 8.5);
+      }
+    }
+
+    function drawDot(c, x, y, color, r) {
+      c.fillStyle = color;
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    buildStaticMaze();
+
+    // ---------------------------------------------------------
     // 3x5 pixel-font bitmaps for digits 0-9
+    // ---------------------------------------------------------
     const GLYPHS = {
-      '0': [
-        '111',
-        '101',
-        '101',
-        '101',
-        '111'
-      ],
-      '1': [
-        '100',
-        '100',
-        '100',
-        '100',
-        '100'
-      ],
-      '2': [
-        '111',
-        '001',
-        '111',
-        '100',
-        '111'
-      ],
-      '3': [
-        '111',
-        '001',
-        '111',
-        '001',
-        '111'
-      ],
-      '4': [
-        '101',
-        '101',
-        '111',
-        '001',
-        '001'
-      ],
-      '5': [
-        '111',
-        '100',
-        '111',
-        '001',
-        '111'
-      ],
-      '6': [
-        '111',
-        '100',
-        '111',
-        '101',
-        '111'
-      ],
-      '7': [
-        '111',
-        '001',
-        '001',
-        '001',
-        '001'
-      ],
-      '8': [
-        '111',
-        '101',
-        '111',
-        '101',
-        '111'
-      ],
-      '9': [
-        '111',
-        '101',
-        '111',
-        '001',
-        '111'
-      ]
+      '0': ['111', '101', '101', '101', '111'],
+      '1': ['100', '100', '100', '100', '100'],
+      '2': ['111', '001', '111', '100', '111'],
+      '3': ['111', '001', '111', '001', '111'],
+      '4': ['101', '101', '111', '001', '001'],
+      '5': ['111', '100', '111', '001', '111'],
+      '6': ['111', '100', '111', '101', '111'],
+      '7': ['111', '001', '001', '001', '001'],
+      '8': ['111', '101', '111', '101', '111'],
+      '9': ['111', '101', '111', '001', '111']
     };
 
     function getDigitCells(slotIndex, char) {
@@ -168,7 +225,6 @@
         for (let c = 0; c < 3; c++) {
           if (glyph[r][c] === '1') {
             cells.push({
-              id: slotIndex + ':' + r + ':' + c,
               x: origin.x + c * spacingX,
               y: origin.y + r * spacingY
             });
@@ -188,7 +244,7 @@
         startY: y,
         tx,
         ty,
-        state, // 'idle', 'entering', 'exiting', 'moving'
+        state,
         eyeX: 0,
         eyeY: 0,
         eyeTimer: 0.6 + Math.random() * 2.2,
@@ -202,25 +258,19 @@
     let lastFiveMinLapKey = '';
     let globalTime = 0;
 
-    // 7-second minute transition state
     let transitionTimer = 0;
     const TRANSITION_DURATION = 7.0;
 
-    // Every-5-minute Pac-Man lap state
-    let pacmanLap = null; // { t: 0..1, points: [{x,y}, ...] }
+    let pacmanLap = null;
 
     function buildLapWaypoints() {
-      const left = 54;
-      const right = 970;
-      const top = 110;
-      const bottom = 505;
       return [
-        { x: -40, y: bottom },
-        { x: left, y: bottom },
-        { x: left, y: top },
-        { x: right, y: top },
-        { x: right, y: bottom },
-        { x: W + 40, y: bottom }
+        { x: -40, y: LAP_BOTTOM },
+        { x: LAP_LEFT, y: LAP_BOTTOM },
+        { x: LAP_LEFT, y: LAP_TOP },
+        { x: LAP_RIGHT, y: LAP_TOP },
+        { x: LAP_RIGHT, y: LAP_BOTTOM },
+        { x: W + 40, y: LAP_BOTTOM }
       ];
     }
 
@@ -265,7 +315,6 @@
         return;
       }
 
-      // Match existing idle/active ghosts to new targets; extra ones exit along grid; missing ones enter
       const used = new Set();
       const updated = [];
 
@@ -296,13 +345,11 @@
         } else {
           const fromLeft = t.slotIndex < 2;
           const startX = fromLeft ? -CELL : W + CELL;
-          const startY = t.y;
-          const g = createGhost('g_in_' + i + '_' + Math.random(), t.slotIndex, startX, startY, t.x, t.y, 'entering');
+          const g = createGhost('g_in_' + i + '_' + Math.random(), t.slotIndex, startX, t.y, t.x, t.y, 'entering');
           updated.push(g);
         }
       }
 
-      // Unmatched ghosts turn blue and exit off-screen following the grid
       for (let g = 0; g < ghosts.length; g++) {
         if (!used.has(g)) {
           const ghost = ghosts[g];
@@ -345,38 +392,6 @@
       startPacmanLap();
     });
 
-    function drawMazeGridAndColon() {
-      // Dark grid lines matching the reference image
-      ctx.strokeStyle = '#18181b';
-      ctx.lineWidth = 2;
-      for (let x = 0; x <= W; x += CELL) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, H);
-        ctx.stroke();
-      }
-      for (let y = 0; y <= H; y += CELL) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(W, y);
-        ctx.stroke();
-      }
-
-      // Classic Pac-Man double-line colon frames between hours and minutes
-      const colonX = 486;
-      const boxes = [228, 356];
-      for (let i = 0; i < boxes.length; i++) {
-        const by = boxes[i];
-        ctx.strokeStyle = '#2563eb';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(colonX, by, 44, 44);
-
-        ctx.strokeStyle = '#93c5fd';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(colonX + 8, by + 8, 28, 28);
-      }
-    }
-
     function drawPixelGhost(g) {
       const inTransition = transitionTimer > 0 && g.state !== 'idle';
       const blinkPhase = Math.floor(globalTime * 8) % 2 === 0;
@@ -391,12 +406,11 @@
         }
       }
 
-      const px = 4; // Pixel block size
+      const px = 4;
       const cx = g.x;
       const cy = g.y;
       const wave = Math.floor(globalTime * 6 + g.phase) % 2;
 
-      // Pixel-art ghost silhouette (11x11 grid centered on cx, cy)
       const map = [
         '....XXX....',
         '..XXXXXXX..',
@@ -423,7 +437,6 @@
         }
       }
 
-      // Eyes (white sclera + individually moving dark pupils)
       const eyeOffsetX = inTransition ? 0 : g.eyeX * 2.2;
       const eyeOffsetY = inTransition ? 0 : g.eyeY * 2.2;
 
@@ -458,7 +471,7 @@
       const angle = Math.atan2(b.y - a.y, b.x - a.x);
 
       const mouth = 0.12 + Math.abs(Math.sin(globalTime * 14)) * 0.24;
-      const radius = 26;
+      const radius = 24;
 
       ctx.save();
       ctx.translate(x, y);
@@ -497,7 +510,6 @@
         for (let i = 0; i < ghosts.length; i++) {
           const g = ghosts[i];
           if (g.state === 'moving' || g.state === 'entering' || g.state === 'exiting') {
-            // Follow grid orthogonally (horizontal first, then vertical)
             const midX = g.tx;
             const midY = g.startY;
             if (eased < 0.5) {
@@ -521,14 +533,11 @@
           }
         }
       } else {
-        // Normal state: each ghost randomly and individually moves its eyes
         for (let i = 0; i < ghosts.length; i++) {
           const g = ghosts[i];
           g.eyeTimer -= dt;
           if (g.eyeTimer <= 0) {
-            const dirs = [
-              [-1, 0], [1, 0], [0, -1], [0, 1], [0, 0]
-            ];
+            const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1], [0, 0]];
             const pick = dirs[Math.floor(Math.random() * dirs.length)];
             g.eyeX = pick[0];
             g.eyeY = pick[1];
@@ -552,10 +561,8 @@
 
       update(dt);
 
-      ctx.fillStyle = '#050507';
-      ctx.fillRect(0, 0, W, H);
-
-      drawMazeGridAndColon();
+      // Single fast blit of the pre-baked static maze + dots
+      ctx.drawImage(mazeCanvas, 0, 0);
 
       for (let i = 0; i < ghosts.length; i++) {
         drawPixelGhost(ghosts[i]);
@@ -563,7 +570,6 @@
 
       drawPacmanLap();
 
-      // Subtle AM/PM label in corner
       const info = getTimeInfo();
       ctx.fillStyle = '#93c5fd';
       ctx.font = 'bold 20px "Courier New", Courier, monospace';
