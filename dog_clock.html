@@ -7,7 +7,7 @@
     <style>
         :root {
             --bg-color: #f7f4ed;
-            --clock-aspect: 3 / 4.8; /* Ensures plenty of room for the full swinging tail */
+            --clock-aspect: 3 / 5;
         }
 
         * {
@@ -26,11 +26,10 @@
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
 
-        /* Container maintaining strict portrait aspect ratio without distortion */
+        /* Locked portrait container that scales without distortion or compression */
         .clock-container {
             position: relative;
             width: 100%;
-            height: 100%;
             max-width: 85vw;
             max-height: 95vh;
             aspect-ratio: var(--clock-aspect);
@@ -39,34 +38,22 @@
             align-items: center;
         }
 
-        /* Responsive SVG that preserves proportions and can't be squished */
         svg {
             width: 100%;
             height: 100%;
             user-select: none;
-            filter: drop-shadow(0 20px 35px rgba(0, 0, 0, 0.12));
-        }
-
-        /* Smooth continuous eye movement */
-        .eye-pupil {
-            animation: moveEyes 2s ease-in-out infinite alternate;
-            transform-origin: center;
+            filter: drop-shadow(0 22px 35px rgba(0, 0, 0, 0.14));
         }
 
         /* Smooth continuous tail pendulum swing */
         .pendulum-tail {
             animation: swingTail 2s ease-in-out infinite alternate;
-            transform-origin: 250px 600px; /* Pivots naturally from the base of the body */
+            transform-origin: 300px 675px;
         }
 
-        /* Keyframes for natural sinusoidal motion */
-        @keyframes moveEyes {
-            0% {
-                transform: translateX(-16px);
-            }
-            100% {
-                transform: translateX(16px);
-            }
+        /* Smooth continuous eye glide inside clipped openings */
+        .eye-pupil {
+            animation: moveEyes 2s ease-in-out infinite alternate;
         }
 
         @keyframes swingTail {
@@ -78,322 +65,309 @@
             }
         }
 
-        /* Clock hands transitions for smooth analog motion */
-        .hand {
-            transform-origin: 250px 480px;
-            stroke-linecap: round;
-            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.3));
+        @keyframes moveEyes {
+            0% {
+                transform: translateX(-16px);
+            }
+            100% {
+                transform: translateX(16px);
+            }
         }
     </style>
 </head>
 <body>
 
 <div class="clock-container">
-    <svg viewBox="0 0 500 800" xmlns="http://www.w3.org/2000/svg">
+    <svg viewBox="0 0 600 1000" xmlns="http://www.w3.org/2000/svg">
         <defs>
             <!-- Drop Shadow Filters -->
-            <filter id="soft-shadow" x="-10%" y="-10%" width="120%" height="120%">
-                <feDropShadow dx="0" dy="6" stdDeviation="6" flood-opacity="0.15"/>
+            <filter id="soft-shadow" x="-15%" y="-15%" width="130%" height="130%">
+                <feDropShadow dx="0" dy="8" stdDeviation="7" flood-opacity="0.18"/>
             </filter>
-            <filter id="clock-shadow" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0" dy="4" stdDeviation="3" flood-opacity="0.25"/>
+            <filter id="hand-shadow" x="-30%" y="-30%" width="160%" height="160%">
+                <feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-opacity="0.35"/>
             </filter>
 
-            <!-- Plastic Gloss Gradients -->
+            <!-- Glossy Enamel Gradients -->
             <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#242325"/>
-                <stop offset="25%" stop-color="#141315"/>
-                <stop offset="70%" stop-color="#0b0a0c"/>
-                <stop offset="100%" stop-color="#19181a"/>
+                <stop offset="0%" stop-color="#2c2b2e"/>
+                <stop offset="25%" stop-color="#151417"/>
+                <stop offset="70%" stop-color="#0a090b"/>
+                <stop offset="100%" stop-color="#1d1c1f"/>
             </linearGradient>
 
             <linearGradient id="tanGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#f0cb93"/>
-                <stop offset="50%" stop-color="#dfb16e"/>
-                <stop offset="100%" stop-color="#c5944d"/>
+                <stop offset="0%" stop-color="#f3d19c"/>
+                <stop offset="50%" stop-color="#e0b26f"/>
+                <stop offset="100%" stop-color="#c39149"/>
             </linearGradient>
 
             <linearGradient id="pinkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#ff9ec3"/>
-                <stop offset="60%" stop-color="#e96996"/>
-                <stop offset="100%" stop-color="#cf4474"/>
+                <stop offset="0%" stop-color="#ffa4c8"/>
+                <stop offset="55%" stop-color="#ec6b98"/>
+                <stop offset="100%" stop-color="#cb4070"/>
             </linearGradient>
 
-            <linearGradient id="highlightGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.35"/>
-                <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0"/>
-            </linearGradient>
-
-            <radialGradient id="eyeHighlight" cx="35%" cy="35%" r="50%">
-                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
-                <stop offset="40%" stop-color="#ffffff" stop-opacity="0.4"/>
-                <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0"/>
-            </radialGradient>
+            <!-- Eye Clip Paths so pupils stay strictly inside the white sclera -->
+            <clipPath id="left-eye-clip">
+                <ellipse cx="236" cy="212" rx="44" ry="48"/>
+            </clipPath>
+            <clipPath id="right-eye-clip">
+                <ellipse cx="364" cy="212" rx="44" ry="48"/>
+            </clipPath>
         </defs>
 
-        <!-- 1. SWINGING PENDULUM TAIL (Rendered behind the body) -->
+        <!-- 1. ANIMATED PENDULUM TAIL (Anchored at 300, 675 behind the body) -->
         <g id="tail-group" class="pendulum-tail">
-            <!-- Upper tail connector -->
-            <path d="M 238 590 L 262 590 L 262 610 L 238 610 Z" fill="#141315"/>
-            <!-- Main Tail -->
-            <path d="M 230 595 
-                     C 225 635, 222 675, 230 715 
-                     C 235 745, 243 768, 250 782 
-                     C 252 786, 255 788, 257 784 
-                     C 265 765, 274 725, 276 675 
-                     C 278 635, 274 610, 268 595 Z" 
+            <path d="M 284 660 L 316 660 L 316 690 L 284 690 Z" fill="#121113"/>
+            <path d="M 275 675
+                     C 268 725, 256 775, 266 835
+                     C 272 878, 286 912, 298 948
+                     C 302 958, 310 956, 308 945
+                     C 300 902, 316 855, 326 800
+                     C 334 752, 326 708, 320 675 Z"
                   fill="url(#bodyGrad)" filter="url(#soft-shadow)"/>
-            <!-- Tan Tip / Streak on tail -->
-            <path d="M 245 740 
-                     C 248 755, 252 770, 256 781 
-                     C 255 775, 252 755, 250 740 Z" 
+            <!-- Tan curved streak along lower tail -->
+            <path d="M 278 815
+                     C 276 855, 284 892, 298 932
+                     C 302 938, 304 926, 299 912
+                     C 292 885, 289 852, 290 818 Z"
                   fill="url(#tanGrad)"/>
-            <!-- Highlights on tail -->
-            <path d="M 234 605 C 230 645, 230 685, 238 725" stroke="#ffffff" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.25"/>
+            <!-- Glossy highlight -->
+            <path d="M 280 695 C 274 745, 272 795, 280 845"
+                  stroke="#ffffff" stroke-width="3" stroke-linecap="round" fill="none" opacity="0.22"/>
         </g>
 
         <!-- 2. MAIN DOG BODY -->
-        <!-- Front Legs / Paws background shadow -->
-        <g id="paws-back">
-            <!-- Left upper paw/arm -->
-            <ellipse cx="155" cy="425" rx="20" ry="25" fill="#0d0c0e"/>
-            <!-- Right upper paw/arm -->
-            <ellipse cx="345" cy="425" rx="20" ry="25" fill="#0d0c0e"/>
-            <!-- Left lower foot -->
-            <ellipse cx="160" cy="655" rx="28" ry="22" fill="#0d0c0e"/>
-            <!-- Right lower foot -->
-            <ellipse cx="340" cy="655" rx="28" ry="22" fill="#0d0c0e"/>
+        <g id="body-group">
+            <!-- Lower body base -->
+            <path d="M 205 335
+                     C 168 370, 152 440, 152 520
+                     C 152 605, 162 678, 200 690
+                     C 235 698, 365 698, 400 690
+                     C 438 678, 448 605, 448 520
+                     C 448 440, 432 370, 395 335 Z"
+                  fill="url(#bodyGrad)" filter="url(#soft-shadow)"/>
+
+            <!-- Tan shoulder markings -->
+            <path d="M 192 405 C 185 430, 205 452, 224 445 C 232 430, 222 402, 192 405 Z" fill="url(#tanGrad)"/>
+            <path d="M 408 405 C 415 430, 395 452, 376 445 C 368 430, 378 402, 408 405 Z" fill="url(#tanGrad)"/>
+
+            <!-- Tan lower leg stripes -->
+            <path d="M 164 568 C 162 612, 178 652, 198 662 C 198 632, 184 595, 174 568 Z" fill="url(#tanGrad)"/>
+            <path d="M 436 568 C 438 612, 422 652, 402 662 C 402 632, 416 595, 426 568 Z" fill="url(#tanGrad)"/>
+
+            <!-- Glossy body reflections -->
+            <path d="M 176 380 C 166 420, 162 465, 164 500"
+                  stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.18"/>
+            <path d="M 424 380 C 434 420, 438 465, 436 500"
+                  stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.18"/>
         </g>
 
-        <!-- Main Body Base -->
-        <path d="M 170 290 
-                 C 140 320, 130 380, 130 450 
-                 C 130 540, 140 640, 185 660 
-                 C 210 668, 290 668, 315 660 
-                 C 360 640, 370 540, 370 450 
-                 C 370 380, 360 320, 330 290 Z" 
-              fill="url(#bodyGrad)" filter="url(#soft-shadow)"/>
-
-        <!-- Tan Chest markings / accents around paws -->
-        <path d="M 140 375 C 135 410, 150 440, 165 440 C 175 440, 175 410, 160 375 Z" fill="url(#tanGrad)"/>
-        <path d="M 360 375 C 365 410, 350 440, 335 440 C 325 440, 325 410, 340 375 Z" fill="url(#tanGrad)"/>
-
-        <!-- Tan Lower Belly Flanks -->
-        <path d="M 135 550 C 132 600, 155 645, 170 650 C 170 620, 150 580, 145 550 Z" fill="url(#tanGrad)"/>
-        <path d="M 365 550 C 368 600, 345 645, 330 650 C 330 620, 350 580, 355 550 Z" fill="url(#tanGrad)"/>
-
-        <!-- 3. HEAD & EARS -->
-        <!-- Ear Backing Shadow -->
-        <path d="M 115 120 C 105 130, 95 160, 105 180 C 115 195, 140 190, 155 170" stroke="#000000" stroke-width="4" fill="none" opacity="0.3"/>
-        <path d="M 385 120 C 395 130, 405 160, 395 180 C 385 195, 360 190, 345 170" stroke="#000000" stroke-width="4" fill="none" opacity="0.3"/>
-
-        <!-- Main Head -->
-        <path d="M 160 100 
-                 C 200 70, 300 70, 340 100 
-                 C 375 120, 410 160, 395 240 
-                 C 385 285, 340 310, 250 310 
-                 C 160 310, 115 285, 105 240 
-                 C 90 160, 125 120, 160 100 Z" 
-              fill="url(#bodyGrad)" filter="url(#soft-shadow)"/>
-
-        <!-- Ear Folds / Floppy Ears -->
-        <!-- Left Ear -->
-        <path d="M 110 135 
-                 C 90 110, 120 70, 165 80 
-                 C 175 83, 170 120, 155 135 
-                 C 140 150, 115 170, 105 185 
-                 C 95 175, 95 155, 110 135 Z" 
-              fill="url(#bodyGrad)"/>
-        <!-- Left Ear Inner Tan/Pink Shading -->
-        <path d="M 125 125 C 120 105, 145 90, 155 100 C 160 105, 155 125, 145 135 C 135 145, 130 145, 125 125 Z" fill="#e89ca9" opacity="0.85"/>
-
-        <!-- Right Ear -->
-        <path d="M 390 135 
-                 C 410 110, 380 70, 335 80 
-                 C 325 83, 330 120, 345 135 
-                 C 360 150, 385 170, 395 185 
-                 C 405 175, 405 155, 390 135 Z" 
-              fill="url(#bodyGrad)"/>
-        <!-- Right Ear Inner Tan/Pink Shading -->
-        <path d="M 375 125 C 380 105, 355 90, 345 100 C 340 105, 345 125, 355 135 C 365 145, 370 145, 375 125 Z" fill="#e89ca9" opacity="0.85"/>
-
-        <!-- Head Tan Markings (Eyebrows, Muzzle, Cheeks) -->
-        <!-- Left Eyebrow Dot -->
-        <ellipse cx="190" cy="140" rx="20" ry="14" transform="rotate(-15, 190, 140)" fill="url(#tanGrad)"/>
-        <!-- Right Eyebrow Dot -->
-        <ellipse cx="310" cy="140" rx="20" ry="14" transform="rotate(15, 310, 140)" fill="url(#tanGrad)"/>
-
-        <!-- Tan Muzzle/Cheeks Area -->
-        <path d="M 175 235 
-                 C 165 250, 180 295, 250 295 
-                 C 320 295, 335 250, 325 235 
-                 C 310 220, 290 225, 250 225 
-                 C 210 225, 190 220, 175 235 Z" 
-              fill="url(#tanGrad)"/>
-
-        <!-- Whiskers Dots on Muzzle -->
-        <circle cx="215" cy="255" r="2" fill="#3a2312"/>
-        <circle cx="222" cy="250" r="2" fill="#3a2312"/>
-        <circle cx="221" cy="262" r="2" fill="#3a2312"/>
-        <circle cx="285" cy="255" r="2" fill="#3a2312"/>
-        <circle cx="278" cy="250" r="2" fill="#3a2312"/>
-        <circle cx="279" cy="262" r="2" fill="#3a2312"/>
-
-        <!-- Smile & Mouth Details -->
-        <path d="M 205 250 C 215 275, 242 272, 250 252 C 258 272, 285 275, 295 250" stroke="#000000" stroke-width="3" fill="none" stroke-linecap="round"/>
-        <!-- Cheek Smile dimple lines -->
-        <path d="M 197 245 C 195 249, 203 252, 208 248" stroke="#000000" stroke-width="2.5" fill="none"/>
-        <path d="M 303 245 C 305 249, 297 252, 292 248" stroke="#000000" stroke-width="2.5" fill="none"/>
-
-        <!-- Black Nose -->
-        <path d="M 233 234 
-                 C 233 226, 240 222, 250 222 
-                 C 260 222, 267 226, 267 234 
-                 C 267 244, 258 250, 250 250 
-                 C 242 250, 233 244, 233 234 Z" 
-              fill="#0d0c0e"/>
-        <!-- Nose Highlight -->
-        <ellipse cx="245" cy="230" rx="5" ry="3" fill="#ffffff" opacity="0.8"/>
-
-        <!-- 4. ANIMATED EYES -->
-        <!-- Left Eye Sclera (White) -->
-        <ellipse cx="195" cy="190" rx="36" ry="38" fill="#ffffff" stroke="#0d0c0e" stroke-width="4.5"/>
-        <g class="eye-pupil">
-            <!-- Left Pupil -->
-            <ellipse cx="195" cy="190" rx="20" ry="24" fill="#0d0c0e"/>
-            <circle cx="190" cy="182" r="7" fill="#ffffff"/>
-            <circle cx="185" cy="195" r="3" fill="#ffffff"/>
+        <!-- 3. PAWS & FEET -->
+        <!-- Left Front Paw -->
+        <g id="paw-left">
+            <ellipse cx="184" cy="462" rx="23" ry="30" fill="url(#tanGrad)"/>
+            <path d="M 172 446 C 170 468, 174 486, 174 486" stroke="#111012" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <path d="M 184 440 C 184 466, 184 490, 184 490" stroke="#111012" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <path d="M 196 446 C 198 468, 194 486, 194 486" stroke="#111012" stroke-width="2.5" fill="none" stroke-linecap="round"/>
         </g>
 
-        <!-- Right Eye Sclera (White) -->
-        <ellipse cx="305" cy="190" rx="36" ry="38" fill="#ffffff" stroke="#0d0c0e" stroke-width="4.5"/>
-        <g class="eye-pupil">
-            <!-- Right Pupil -->
-            <ellipse cx="305" cy="190" rx="20" ry="24" fill="#0d0c0e"/>
-            <circle cx="300" cy="182" r="7" fill="#ffffff"/>
-            <circle cx="295" cy="195" r="3" fill="#ffffff"/>
+        <!-- Right Front Paw -->
+        <g id="paw-right">
+            <ellipse cx="416" cy="462" rx="23" ry="30" fill="url(#tanGrad)"/>
+            <path d="M 404 446 C 402 468, 406 486, 406 486" stroke="#111012" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <path d="M 416 440 C 416 466, 416 490, 416 490" stroke="#111012" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <path d="M 428 446 C 430 468, 426 486, 426 486" stroke="#111012" stroke-width="2.5" fill="none" stroke-linecap="round"/>
         </g>
 
-        <!-- 5. PINK BANDANA -->
+        <!-- Left Bottom Foot -->
+        <g id="foot-left">
+            <ellipse cx="198" cy="672" rx="34" ry="26" fill="url(#tanGrad)"/>
+            <path d="M 180 652 L 180 694" stroke="#111012" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M 198 648 L 198 696" stroke="#111012" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M 216 652 L 216 694" stroke="#111012" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>
+
+        <!-- Right Bottom Foot -->
+        <g id="foot-right">
+            <ellipse cx="402" cy="672" rx="34" ry="26" fill="url(#tanGrad)"/>
+            <path d="M 384 652 L 384 694" stroke="#111012" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M 402 648 L 402 696" stroke="#111012" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M 420 652 L 420 694" stroke="#111012" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>
+
+        <!-- 4. HEAD & FLOPPY EARS -->
+        <g id="head-group">
+            <!-- Left Ear -->
+            <path d="M 148 148
+                     C 112 128, 126 68, 186 78
+                     C 202 82, 198 118, 184 138
+                     C 168 160, 144 188, 130 202
+                     C 116 190, 118 162, 148 148 Z"
+                  fill="url(#bodyGrad)" filter="url(#soft-shadow)"/>
+            <path d="M 150 144 C 142 118, 168 96, 182 108 C 188 116, 180 142, 168 156 Z"
+                  fill="#e59ca8" opacity="0.88"/>
+
+            <!-- Right Ear -->
+            <path d="M 452 148
+                     C 488 128, 474 68, 414 78
+                     C 398 82, 402 118, 416 138
+                     C 432 160, 456 188, 470 202
+                     C 484 190, 482 162, 452 148 Z"
+                  fill="url(#bodyGrad)" filter="url(#soft-shadow)"/>
+            <path d="M 450 144 C 458 118, 432 96, 418 108 C 412 116, 420 142, 432 156 Z"
+                  fill="#e59ca8" opacity="0.88"/>
+
+            <!-- Main Head Shape -->
+            <path d="M 188 115
+                     C 238 82, 362 82, 412 115
+                     C 452 142, 482 195, 466 268
+                     C 452 325, 398 352, 300 352
+                     C 202 352, 148 325, 134 268
+                     C 118 195, 148 142, 188 115 Z"
+                  fill="url(#bodyGrad)" filter="url(#soft-shadow)"/>
+
+            <!-- Tan Eyebrows -->
+            <ellipse cx="228" cy="148" rx="26" ry="15" transform="rotate(-14, 228, 148)" fill="url(#tanGrad)"/>
+            <ellipse cx="372" cy="148" rx="26" ry="15" transform="rotate(14, 372, 148)" fill="url(#tanGrad)"/>
+
+            <!-- Tan Muzzle -->
+            <path d="M 205 268
+                     C 192 290, 212 338, 300 338
+                     C 388 338, 408 290, 395 268
+                     C 376 248, 348 256, 300 256
+                     C 252 256, 224 248, 205 268 Z"
+                  fill="url(#tanGrad)"/>
+
+            <!-- Whisker Dots -->
+            <g fill="#2e1c0e">
+                <circle cx="256" cy="286" r="2.6"/>
+                <circle cx="266" cy="280" r="2.6"/>
+                <circle cx="264" cy="296" r="2.6"/>
+                <circle cx="344" cy="286" r="2.6"/>
+                <circle cx="334" cy="280" r="2.6"/>
+                <circle cx="336" cy="296" r="2.6"/>
+            </g>
+
+            <!-- Smile -->
+            <path d="M 244 282 C 258 312, 290 310, 300 284 C 310 310, 342 312, 356 282"
+                  stroke="#0d0c0e" stroke-width="4" fill="none" stroke-linecap="round"/>
+            <path d="M 236 276 C 234 282, 242 285, 248 280" stroke="#0d0c0e" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M 364 276 C 366 282, 358 285, 352 280" stroke="#0d0c0e" stroke-width="3" fill="none" stroke-linecap="round"/>
+
+            <!-- Nose -->
+            <path d="M 278 262
+                     C 278 250, 288 246, 300 246
+                     C 312 246, 322 250, 322 262
+                     C 322 276, 310 284, 300 284
+                     C 290 284, 278 276, 278 262 Z"
+                  fill="#0d0c0e"/>
+            <ellipse cx="294" cy="256" rx="7" ry="4" fill="#ffffff" opacity="0.75"/>
+
+            <!-- 5. ANIMATED EYES (Clipped cleanly inside white sclera) -->
+            <!-- Left Eye -->
+            <ellipse cx="236" cy="212" rx="44" ry="48" fill="#ffffff" stroke="#0b0a0c" stroke-width="5"/>
+            <g clip-path="url(#left-eye-clip)">
+                <g class="eye-pupil">
+                    <ellipse cx="236" cy="212" rx="22" ry="28" fill="#0d0c0e"/>
+                    <circle cx="229" cy="200" r="8" fill="#ffffff" opacity="0.95"/>
+                    <circle cx="223" cy="218" r="3.5" fill="#ffffff" opacity="0.8"/>
+                </g>
+            </g>
+
+            <!-- Right Eye -->
+            <ellipse cx="364" cy="212" rx="44" ry="48" fill="#ffffff" stroke="#0b0a0c" stroke-width="5"/>
+            <g clip-path="url(#right-eye-clip)">
+                <g class="eye-pupil">
+                    <ellipse cx="364" cy="212" rx="22" ry="28" fill="#0d0c0e"/>
+                    <circle cx="357" cy="200" r="8" fill="#ffffff" opacity="0.95"/>
+                    <circle cx="351" cy="218" r="3.5" fill="#ffffff" opacity="0.8"/>
+                </g>
+            </g>
+
+            <!-- Forehead gloss -->
+            <path d="M 218 118 C 258 98, 342 98, 382 118"
+                  stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" fill="none" opacity="0.22"/>
+        </g>
+
+        <!-- 6. PINK BANDANA -->
         <g id="bandana">
-            <!-- Main Bandana Triangle -->
-            <path d="M 185 305 
-                     C 220 335, 280 335, 315 305 
-                     C 328 322, 305 342, 275 352 
-                     C 255 358, 245 358, 225 352 
-                     C 195 342, 172 322, 185 305 Z" 
-                  fill="url(#pinkGrad)" stroke="#bd355d" stroke-width="2"/>
-            
-            <!-- Bandana Knot / Bow on the right -->
-            <path d="M 315 305 
-                     C 328 300, 345 305, 350 315 
-                     C 353 325, 335 330, 323 323 Z" 
-                  fill="url(#pinkGrad)" stroke="#bd355d" stroke-width="1.5"/>
-            <path d="M 317 318 
-                     C 332 320, 345 332, 342 338 
-                     C 335 344, 322 334, 316 325 Z" 
-                  fill="url(#pinkGrad)" stroke="#bd355d" stroke-width="1.5"/>
-            <ellipse cx="320" cy="316" rx="6" ry="5" fill="#cf4474"/>
+            <path d="M 206 340
+                     C 250 374, 350 374, 394 340
+                     C 406 358, 372 384, 336 398
+                     C 312 406, 288 406, 264 398
+                     C 228 384, 194 358, 206 340 Z"
+                  fill="url(#pinkGrad)" stroke="#b8345e" stroke-width="2.5"/>
 
-            <!-- Pattern detailing (white dots, paisley curves, dashed border) -->
-            <path d="M 195 314 C 220 338, 280 338, 305 314" stroke="#ffffff" stroke-width="2" stroke-dasharray="3,3" fill="none" opacity="0.85"/>
-            <path d="M 200 322 C 225 344, 275 344, 300 322" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="2,2" fill="none" opacity="0.6"/>
-            <!-- Flower/Star center motif -->
-            <circle cx="250" cy="334" r="3" fill="#ffffff" opacity="0.9"/>
-            <path d="M 243 334 L 257 334 M 250 327 L 250 341" stroke="#ffffff" stroke-width="2" opacity="0.9"/>
-            <circle cx="232" cy="328" r="1.5" fill="#ffffff" opacity="0.9"/>
-            <circle cx="268" cy="328" r="1.5" fill="#ffffff" opacity="0.9"/>
-            <circle cx="243" cy="342" r="1.5" fill="#ffffff" opacity="0.9"/>
-            <circle cx="257" cy="342" r="1.5" fill="#ffffff" opacity="0.9"/>
+            <!-- Bandana knot & bow on right -->
+            <path d="M 384 344 C 402 332, 428 342, 434 356 C 438 368, 412 374, 394 364 Z"
+                  fill="url(#pinkGrad)" stroke="#b8345e" stroke-width="2"/>
+            <path d="M 386 358 C 408 360, 424 378, 420 388 C 410 394, 392 380, 382 366 Z"
+                  fill="url(#pinkGrad)" stroke="#b8345e" stroke-width="2"/>
+            <ellipse cx="388" cy="354" rx="8" ry="7" fill="#cb4070"/>
+
+            <!-- White bandana pattern -->
+            <path d="M 218 352 C 256 382, 344 382, 382 352"
+                  stroke="#ffffff" stroke-width="2.5" stroke-dasharray="4,4" fill="none" opacity="0.9"/>
+            <path d="M 228 364 C 262 390, 338 390, 372 364"
+                  stroke="#ffffff" stroke-width="1.8" stroke-dasharray="2.5,3" fill="none" opacity="0.7"/>
+            <circle cx="300" cy="378" r="3.5" fill="#ffffff" opacity="0.95"/>
+            <path d="M 290 378 L 310 378 M 300 368 L 300 388" stroke="#ffffff" stroke-width="2.2" opacity="0.9"/>
+            <circle cx="272" cy="368" r="2" fill="#ffffff" opacity="0.9"/>
+            <circle cx="328" cy="368" r="2" fill="#ffffff" opacity="0.9"/>
         </g>
 
-        <!-- 6. PAWS / CLAWS (Foreground Overlap) -->
-        <!-- Upper Left Paw -->
-        <g id="paw-upper-left">
-            <ellipse cx="155" cy="425" rx="19" ry="24" fill="url(#tanGrad)"/>
-            <path d="M 142 410 C 142 430, 146 445, 146 445" stroke="#000000" stroke-width="1.5" fill="none"/>
-            <path d="M 155 402 C 155 425, 155 448, 155 448" stroke="#000000" stroke-width="1.5" fill="none"/>
-            <path d="M 168 410 C 168 430, 164 445, 164 445" stroke="#000000" stroke-width="1.5" fill="none"/>
-        </g>
-
-        <!-- Upper Right Paw -->
-        <g id="paw-upper-right">
-            <ellipse cx="345" cy="425" rx="19" ry="24" fill="url(#tanGrad)"/>
-            <path d="M 332 410 C 332 430, 336 445, 336 445" stroke="#000000" stroke-width="1.5" fill="none"/>
-            <path d="M 345 402 C 345 425, 345 448, 345 448" stroke="#000000" stroke-width="1.5" fill="none"/>
-            <path d="M 358 410 C 358 430, 354 445, 354 445" stroke="#000000" stroke-width="1.5" fill="none"/>
-        </g>
-
-        <!-- Lower Left Foot -->
-        <g id="foot-lower-left">
-            <ellipse cx="160" cy="655" rx="27" ry="21" fill="url(#tanGrad)"/>
-            <path d="M 144 636 L 144 673" stroke="#000000" stroke-width="2" fill="none"/>
-            <path d="M 160 635 L 160 675" stroke="#000000" stroke-width="2" fill="none"/>
-            <path d="M 176 636 L 176 673" stroke="#000000" stroke-width="2" fill="none"/>
-        </g>
-
-        <!-- Lower Right Foot -->
-        <g id="foot-lower-right">
-            <ellipse cx="340" cy="655" rx="27" ry="21" fill="url(#tanGrad)"/>
-            <path d="M 324 636 L 324 673" stroke="#000000" stroke-width="2" fill="none"/>
-            <path d="M 340 635 L 340 675" stroke="#000000" stroke-width="2" fill="none"/>
-            <path d="M 356 636 L 356 673" stroke="#000000" stroke-width="2" fill="none"/>
-        </g>
-
-        <!-- 7. CLOCK FACE -->
+        <!-- 7. CLOCK FACE & PINNED ANALOG HANDS -->
         <g id="clock-face">
-            <!-- Outer Ring / Dial Bezel -->
-            <circle cx="250" cy="480" r="105" fill="#09080a" stroke="#ffffff" stroke-width="4.5" filter="url(#clock-shadow)"/>
-            <circle cx="250" cy="480" r="100" fill="#131215" stroke="#ffffff" stroke-width="1.5"/>
+            <!-- Outer Oval/Round Dial Bezel -->
+            <ellipse cx="300" cy="516" rx="108" ry="126" fill="#09080a" stroke="#ffffff" stroke-width="5" filter="url(#soft-shadow)"/>
+            <ellipse cx="300" cy="516" rx="100" ry="118" fill="#121114"/>
 
-            <!-- Clock Numbers (1-12) -->
-            <g font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="29" fill="#ffffff" text-anchor="middle" dominant-baseline="central">
-                <text x="250" y="398">12</text>
-                <text x="298" y="412">1</text>
-                <text x="333" y="445">2</text>
-                <text x="345" y="481">3</text>
-                <text x="333" y="521">4</text>
-                <text x="298" y="555">5</text>
-                <text x="250" y="565">6</text>
-                <text x="202" y="555">7</text>
-                <text x="167" y="521">8</text>
-                <text x="155" y="481">9</text>
-                <text x="169" y="445">10</text>
-                <text x="205" y="412">11</text>
+            <!-- Clock Numerals (1–12) -->
+            <g font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="32" fill="#ffffff" text-anchor="middle" dominant-baseline="central">
+                <text x="300" y="422">12</text>
+                <text x="348" y="436">1</text>
+                <text x="378" y="472">2</text>
+                <text x="386" y="518">3</text>
+                <text x="376" y="564">4</text>
+                <text x="344" y="596">5</text>
+                <text x="300" y="610">6</text>
+                <text x="256" y="596">7</text>
+                <text x="224" y="564">8</text>
+                <text x="214" y="518">9</text>
+                <text x="222" y="472">10</text>
+                <text x="254" y="436">11</text>
             </g>
 
-            <!-- Cursive "Princess" Script -->
-            <text x="250" y="434" font-family="'Brush Script MT', 'Dancing Script', 'Caveat', cursive, sans-serif" font-size="19" font-style="italic" fill="#ffffff" text-anchor="middle" letter-spacing="0.5">Princess</text>
+            <!-- "Princess" Script -->
+            <text x="300" y="466" font-family="'Brush Script MT', 'Segoe Script', cursive, serif" font-size="28" font-style="italic" fill="#ffffff" text-anchor="middle">Princess</text>
+            <path d="M 258 474 Q 300 480 342 472" stroke="#ffffff" stroke-width="2" fill="none" stroke-linecap="round"/>
 
-            <!-- ANALOG CLOCK HANDS -->
-            <!-- Hour Hand -->
-            <g id="hour-hand" class="hand">
-                <!-- Classic retro diamond/pointer hour hand -->
-                <path d="M 250 480 L 246 475 L 246 430 L 250 420 L 254 430 L 254 475 Z" fill="#ffffff"/>
+            <!-- ANALOG HANDS ANCHORED EXACTLY AT CENTER (300, 516) -->
+            <g id="clock-center" transform="translate(300, 516)">
+                <!-- Hour Hand -->
+                <g id="hour-hand" filter="url(#hand-shadow)">
+                    <path d="M -5 10 L -4 -58 L 0 -68 L 4 -58 L 5 10 Z" fill="#ffffff"/>
+                </g>
+
+                <!-- Minute Hand -->
+                <g id="minute-hand" filter="url(#hand-shadow)">
+                    <path d="M -4 12 L -3 -84 L 0 -96 L 3 -84 L 4 12 Z" fill="#ffffff"/>
+                </g>
+
+                <!-- Smooth Sweeping Second Hand -->
+                <g id="second-hand" filter="url(#hand-shadow)">
+                    <line x1="0" y1="20" x2="0" y2="-102" stroke="#ff6b9a" stroke-width="2.5" stroke-linecap="round"/>
+                    <circle cx="0" cy="-94" r="4" fill="#ff6b9a"/>
+                </g>
+
+                <!-- Center Hub Cap (pins hands visually) -->
+                <circle cx="0" cy="0" r="14" fill="#ffffff" filter="url(#hand-shadow)"/>
+                <circle cx="0" cy="0" r="8" fill="#e6e4e4"/>
+                <circle cx="0" cy="0" r="3.5" fill="#ffffff"/>
             </g>
-
-            <!-- Minute Hand -->
-            <g id="minute-hand" class="hand">
-                <!-- Classic retro diamond/pointer minute hand -->
-                <path d="M 250 480 L 245 475 L 245 405 L 250 392 L 255 405 L 255 475 Z" fill="#ffffff"/>
-            </g>
-
-            <!-- Second Hand (Smooth continuous sweep) -->
-            <g id="second-hand" class="hand">
-                <line x1="250" y1="495" x2="250" y2="385" stroke="#ffffff" stroke-width="2"/>
-                <circle cx="250" cy="392" r="3.5" fill="#ffffff"/>
-            </g>
-
-            <!-- Center Cap Hub -->
-            <circle cx="250" cy="480" r="11" fill="#ffffff" filter="url(#soft-shadow)"/>
-            <circle cx="250" cy="480" r="6" fill="#e1dfdf"/>
-            <circle cx="250" cy="480" r="3" fill="#ffffff"/>
         </g>
-
-        <!-- Highlights & Plastic Reflections on Body -->
-        <path d="M 160 110 C 185 95, 230 90, 250 90" stroke="#ffffff" stroke-width="2.5" fill="none" opacity="0.25" stroke-linecap="round"/>
-        <path d="M 115 200 C 110 230, 115 250, 120 260" stroke="#ffffff" stroke-width="2" fill="none" opacity="0.2" stroke-linecap="round"/>
-        <path d="M 385 200 C 390 230, 385 250, 380 260" stroke="#ffffff" stroke-width="2" fill="none" opacity="0.2" stroke-linecap="round"/>
     </svg>
 </div>
 
@@ -409,20 +383,14 @@
         const minutes = now.getMinutes() + seconds / 60;
         const hours = (now.getHours() % 12) + minutes / 60;
 
-        // Calculate degree rotations
-        const secondDeg = seconds * 6; // 360 / 60
-        const minuteDeg = minutes * 6; // 360 / 60
-        const hourDeg = hours * 30;    // 360 / 12
-
-        // Apply smooth rotation transforms around the center point (250, 480)
-        secondHand.setAttribute('transform', `rotate(${secondDeg}, 250, 480)`);
-        minuteHand.setAttribute('transform', `rotate(${minuteDeg}, 250, 480)`);
-        hourHand.setAttribute('transform', `rotate(${hourDeg}, 250, 480)`);
+        // Rotate strictly around local (0, 0) inside #clock-center at (300, 516)
+        secondHand.setAttribute('transform', `rotate(${seconds * 6})`);
+        minuteHand.setAttribute('transform', `rotate(${minutes * 6})`);
+        hourHand.setAttribute('transform', `rotate(${hours * 30})`);
 
         requestAnimationFrame(updateClock);
     }
 
-    // Start the clock
     updateClock();
 </script>
 
