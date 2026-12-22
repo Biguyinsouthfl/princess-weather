@@ -15,7 +15,7 @@
     html, body {
       width: 100%;
       height: 100%;
-      background-color: #030306;
+      background-color: #020205;
       overflow: hidden;
       font-family: 'Courier New', Courier, monospace;
     }
@@ -30,19 +30,19 @@
       left: 12px;
       display: flex;
       gap: 8px;
-      z-index: 10;
+      z-index: 20;
     }
     button {
-      background: rgba(25, 35, 95, 0.78);
+      background: rgba(15, 23, 68, 0.85);
       color: #f8fafc;
-      border: 1px solid rgba(96, 165, 250, 0.55);
+      border: 1px solid rgba(96, 165, 250, 0.65);
       padding: 7px 11px;
       border-radius: 6px;
       font-size: 12px;
       cursor: pointer;
     }
     button:active {
-      background: rgba(59, 130, 246, 0.55);
+      background: rgba(59, 130, 246, 0.65);
     }
   </style>
 </head>
@@ -59,149 +59,27 @@
     const canvas = document.getElementById('stage');
     const ctx = canvas.getContext('2d');
 
-    const W = 1024;
-    const H = 600;
-    canvas.width = W;
-    canvas.height = H;
+    // Logical arcade resolution (rigid aspect ratio)
+    const LOGICAL_W = 1024;
+    const LOGICAL_H = 620;
 
-    const CELL = 52;
+    // Grid spacing for aligned dots & ghost pockets
+    const STEP_X = 48;
+    const STEP_Y = 50;
+    const GRID_START_X = 64;
+    const GRID_START_Y = 106;
+    const GRID_COLS = 19;
+    const GRID_ROWS = 9;
 
-    const SLOT_ORIGINS = [
-      { x: 104, y: 156 }, // H1 (Orange)
-      { x: 260, y: 156 }, // H2 (Red)
-      { x: 572, y: 156 }, // M1 (Pink)
-      { x: 778, y: 156 }  // M2 (Cyan/Blue)
+    // Narrower H1 slot (only ever '1' or blank), full 3x5 slots for H2, M1, M2
+    const SLOT_DEFS = [
+      { cols: 1, originCol: 1, originRow: 2, color: '#f59e0b' }, // H1 (Orange)
+      { cols: 3, originCol: 3, originRow: 2, color: '#ef4444' }, // H2 (Red)
+      { cols: 3, originCol: 11, originRow: 2, color: '#f472b6' }, // M1 (Pink)
+      { cols: 3, originCol: 15, originRow: 2, color: '#38bdf8' }  // M2 (Cyan/Blue)
     ];
 
-    const SLOT_COLORS = [
-      '#f59e0b', // Orange
-      '#ef4444', // Red
-      '#f472b6', // Pink
-      '#38bdf8'  // Cyan/Blue
-    ];
-
-    // Lap lane coordinates shared by both the static baked maze dots and Pac-Man
-    const LAP_LEFT = 54;
-    const LAP_RIGHT = 970;
-    const LAP_TOP = 92;
-    const LAP_BOTTOM = 516;
-
-    // ---------------------------------------------------------
-    // Pre-baked static maze + Pac-Dots (drawn once at startup)
-    // ---------------------------------------------------------
-    const mazeCanvas = document.createElement('canvas');
-    mazeCanvas.width = W;
-    mazeCanvas.height = H;
-    const mctx = mazeCanvas.getContext('2d');
-
-    function drawDoubleWallBox(c, x, y, w, h, outerColor, innerColor) {
-      c.strokeStyle = outerColor;
-      c.lineWidth = 4;
-      c.strokeRect(x, y, w, h);
-
-      c.strokeStyle = innerColor;
-      c.lineWidth = 2;
-      c.strokeRect(x + 6, y + 6, w - 12, h - 12);
-    }
-
-    function buildStaticMaze() {
-      // Base background
-      mctx.fillStyle = '#030306';
-      mctx.fillRect(0, 0, W, H);
-
-      // Subtle dark grid behind everything
-      mctx.strokeStyle = '#111827';
-      mctx.lineWidth = 1.5;
-      for (let x = 0; x <= W; x += CELL) {
-        mctx.beginPath();
-        mctx.moveTo(x, 0);
-        mctx.lineTo(x, H);
-        mctx.stroke();
-      }
-      for (let y = 0; y <= H; y += CELL) {
-        mctx.beginPath();
-        mctx.moveTo(0, y);
-        mctx.lineTo(W, y);
-        mctx.stroke();
-      }
-
-      // Outer arcade border walls (classic Pac-Man blue) with side tunnel openings
-      const wallOuter = '#2563eb';
-      const wallInner = '#60a5fa';
-
-      mctx.strokeStyle = wallOuter;
-      mctx.lineWidth = 5;
-      mctx.strokeRect(18, 56, W - 36, H - 92);
-
-      mctx.strokeStyle = wallInner;
-      mctx.lineWidth = 2;
-      mctx.strokeRect(25, 63, W - 50, H - 106);
-
-      // Carve clean side tunnel openings for ghosts entering/exiting
-      mctx.fillStyle = '#030306';
-      mctx.fillRect(10, 140, 26, 265);
-      mctx.fillRect(W - 36, 140, 26, 265);
-      // Small side tunnel bumpers along the lap exit
-      mctx.fillRect(0, LAP_BOTTOM - 28, 34, 56);
-      mctx.fillRect(W - 34, LAP_BOTTOM - 28, 34, 56);
-
-      // Decorative inner maze pockets framing the clock area (keeps digits open & readable)
-      // Left-side accent divider below top lane
-      drawDoubleWallBox(mctx, 90, 444, 340, 34, wallOuter, wallInner);
-      // Right-side accent divider below top lane
-      drawDoubleWallBox(mctx, 594, 444, 340, 34, wallOuter, wallInner);
-      // Top thin accent bars framing hour & minute zones
-      drawDoubleWallBox(mctx, 90, 114, 340, 14, wallOuter, wallInner);
-      drawDoubleWallBox(mctx, 594, 114, 340, 14, wallOuter, wallInner);
-
-      // Classic Pac-Man double-line colon frames between hours and minutes
-      const colonX = 486;
-      const boxes = [228, 356];
-      for (let i = 0; i < boxes.length; i++) {
-        drawDoubleWallBox(mctx, colonX, boxes[i], 44, 44, '#2563eb', '#93c5fd');
-      }
-
-      // Pac-Dots along the outer lap lane
-      const dotColor = '#fde68a';
-      const dotStep = 44;
-
-      // Top & bottom horizontal dot lines
-      for (let x = LAP_LEFT; x <= LAP_RIGHT; x += dotStep) {
-        drawDot(mctx, x, LAP_TOP, dotColor, 3.6);
-        drawDot(mctx, x, LAP_BOTTOM, dotColor, 3.6);
-      }
-
-      // Left & right vertical dot lines
-      for (let y = LAP_TOP + dotStep; y < LAP_BOTTOM; y += dotStep) {
-        drawDot(mctx, LAP_LEFT, y, dotColor, 3.6);
-        drawDot(mctx, LAP_RIGHT, y, dotColor, 3.6);
-      }
-
-      // Classic larger Power Pellets at the four corners of the lap lane
-      const corners = [
-        [LAP_LEFT, LAP_TOP],
-        [LAP_RIGHT, LAP_TOP],
-        [LAP_LEFT, LAP_BOTTOM],
-        [LAP_RIGHT, LAP_BOTTOM]
-      ];
-      for (let i = 0; i < corners.length; i++) {
-        drawDot(mctx, corners[i][0], corners[i][1], '#fef08a', 8.5);
-      }
-    }
-
-    function drawDot(c, x, y, color, r) {
-      c.fillStyle = color;
-      c.beginPath();
-      c.arc(x, y, r, 0, Math.PI * 2);
-      c.fill();
-    }
-
-    buildStaticMaze();
-
-    // ---------------------------------------------------------
-    // 3x5 pixel-font bitmaps for digits 0-9
-    // ---------------------------------------------------------
-    const GLYPHS = {
+    const GLYPHS_3X5 = {
       '0': ['111', '101', '101', '101', '111'],
       '1': ['100', '100', '100', '100', '100'],
       '2': ['111', '001', '111', '100', '111'],
@@ -214,20 +92,223 @@
       '9': ['111', '101', '111', '001', '111']
     };
 
+    // Viewport transform (computed on load & resize only)
+    const view = { scale: 1, offsetX: 0, offsetY: 0 };
+
+    function updateViewportTransform() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = window.innerWidth;
+      const cssH = window.innerHeight;
+      canvas.width = Math.max(1, Math.round(cssW * dpr));
+      canvas.height = Math.max(1, Math.round(cssH * dpr));
+
+      const scale = Math.min(canvas.width / LOGICAL_W, canvas.height / LOGICAL_H);
+      view.scale = scale;
+      view.offsetX = (canvas.width - LOGICAL_W * scale) * 0.5;
+      view.offsetY = (canvas.height - LOGICAL_H * scale) * 0.5;
+    }
+
+    window.addEventListener('resize', updateViewportTransform);
+    updateViewportTransform();
+
+    // Rounded rectangle helper (compatible with older Fire/iOS browsers)
+    function traceRoundedRect(c, x, y, w, h, r) {
+      const rad = Math.min(r, w * 0.5, h * 0.5);
+      c.beginPath();
+      c.moveTo(x + rad, y);
+      c.lineTo(x + w - rad, y);
+      c.quadraticCurveTo(x + w, y, x + w, y + rad);
+      c.lineTo(x + w, y + h - rad);
+      c.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+      c.lineTo(x + rad, y + h);
+      c.quadraticCurveTo(x, y + h, x, y + h - rad);
+      c.lineTo(x, y + rad);
+      c.quadraticCurveTo(x, y, x + rad, y);
+      c.closePath();
+    }
+
+    function drawDoubleRoundedWall(c, x, y, w, h, r, outerColor, innerColor) {
+      c.strokeStyle = outerColor;
+      c.lineWidth = 4;
+      traceRoundedRect(c, x, y, w, h, r);
+      c.stroke();
+
+      c.strokeStyle = innerColor;
+      c.lineWidth = 1.8;
+      traceRoundedRect(c, x + 6, y + 6, Math.max(4, w - 12), Math.max(4, h - 12), Math.max(2, r - 4));
+      c.stroke();
+    }
+
+    function gridToXY(col, row) {
+      return {
+        x: GRID_START_X + col * STEP_X,
+        y: GRID_START_Y + row * STEP_Y
+      };
+    }
+
+    // Twin pixel-cherry colon sprite baked into static maze
+    function drawCherryPair(c, cx, cy, scale) {
+      const p = scale;
+      const ox = cx - 18 * p;
+      const oy = cy - 18 * p;
+
+      // Stems
+      c.strokeStyle = '#4ade80';
+      c.lineWidth = Math.max(2, 2.6 * p);
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(ox + 12 * p, oy + 24 * p);
+      c.quadraticCurveTo(ox + 18 * p, oy + 10 * p, ox + 28 * p, oy + 5 * p);
+      c.moveTo(ox + 25 * p, oy + 26 * p);
+      c.quadraticCurveTo(ox + 27 * p, oy + 13 * p, ox + 28 * p, oy + 5 * p);
+      c.stroke();
+
+      // Leaf accent
+      c.fillStyle = '#22c55e';
+      c.fillRect(ox + 28 * p, oy + 4 * p, 7 * p, 4 * p);
+
+      // Left & right cherries
+      const cherries = [
+        { x: ox + 11 * p, y: oy + 26 * p },
+        { x: ox + 25 * p, y: oy + 28 * p }
+      ];
+      for (let i = 0; i < cherries.length; i++) {
+        const ch = cherries[i];
+        c.fillStyle = '#dc2626';
+        c.beginPath();
+        c.arc(ch.x, ch.y, 7.5 * p, 0, Math.PI * 2);
+        c.fill();
+
+        c.fillStyle = '#fca5a5';
+        c.fillRect(ch.x - 3.5 * p, ch.y - 4.5 * p, 3 * p, 3 * p);
+      }
+    }
+
+    function drawLifePacman(c, cx, cy, radius) {
+      const mouth = 0.22 * Math.PI;
+      c.fillStyle = '#facc15';
+      c.beginPath();
+      c.moveTo(cx, cy);
+      c.arc(cx, cy, radius, mouth, Math.PI * 2 - mouth);
+      c.closePath();
+      c.fill();
+    }
+
+    // ---------------------------------------------------------
+    // Pre-baked static maze canvas (drawn once on startup)
+    // ---------------------------------------------------------
+    const mazeCanvas = document.createElement('canvas');
+    mazeCanvas.width = LOGICAL_W;
+    mazeCanvas.height = LOGICAL_H;
+    const mctx = mazeCanvas.getContext('2d');
+
+    function buildStaticMaze() {
+      mctx.fillStyle = '#020205';
+      mctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      // Subtle grid lines aligned with dots & digits
+      mctx.strokeStyle = '#111827';
+      mctx.lineWidth = 1.2;
+      for (let c = 0; c < GRID_COLS; c++) {
+        const x = GRID_START_X + c * STEP_X;
+        mctx.beginPath();
+        mctx.moveTo(x, GRID_START_Y - 26);
+        mctx.lineTo(x, GRID_START_Y + (GRID_ROWS - 1) * STEP_Y + 26);
+        mctx.stroke();
+      }
+      for (let r = 0; r < GRID_ROWS; r++) {
+        const y = GRID_START_Y + r * STEP_Y;
+        mctx.beginPath();
+        mctx.moveTo(GRID_START_X - 28, y);
+        mctx.lineTo(GRID_START_X + (GRID_COLS - 1) * STEP_X + 28, y);
+        mctx.stroke();
+      }
+
+      // Rounded outer arcade walls
+      drawDoubleRoundedWall(mctx, 18, 54, LOGICAL_W - 36, 502, 28, '#2563eb', '#60a5fa');
+
+      // Carve left & right ghost tunnel openings along middle rows
+      mctx.fillStyle = '#020205';
+      mctx.fillRect(10, GRID_START_Y + STEP_Y * 1.4, 30, STEP_Y * 5.2);
+      mctx.fillRect(LOGICAL_W - 40, GRID_START_Y + STEP_Y * 1.4, 30, STEP_Y * 5.2);
+
+      // Rounded decorative bars above & below the digit zones
+      drawDoubleRoundedWall(mctx, 88, 68, 355, 14, 7, '#2563eb', '#60a5fa');
+      drawDoubleRoundedWall(mctx, 581, 68, 355, 14, 7, '#2563eb', '#60a5fa');
+      drawDoubleRoundedWall(mctx, 88, 524, 355, 16, 8, '#2563eb', '#60a5fa');
+      drawDoubleRoundedWall(mctx, 581, 524, 355, 16, 8, '#2563eb', '#60a5fa');
+
+      // Aligned Pac-Dots across the grid (ghosts cover them when occupying a spot)
+      const colonCol = 8.85;
+      const cherryRowTop = 3.2;
+      const cherryRowBot = 5.8;
+
+      for (let r = 0; r < GRID_ROWS; r++) {
+        for (let c = 0; c < GRID_COLS; c++) {
+          const pt = gridToXY(c, r);
+          const isCornerPellet =
+            (c === 0 || c === GRID_COLS - 1) && (r === 0 || r === GRID_ROWS - 1);
+
+          // Slightly dimmer dots inside digit pockets so digits still read cleanly
+          const inDigitZone =
+            (r >= 2 && r <= 6) &&
+            ((c >= 1 && c <= 5) || (c >= 11 && c <= 17));
+
+          if (isCornerPellet) {
+            mctx.fillStyle = '#fef08a';
+            mctx.beginPath();
+            mctx.arc(pt.x, pt.y, 8, 0, Math.PI * 2);
+            mctx.fill();
+          } else {
+            mctx.fillStyle = inDigitZone ? 'rgba(253, 230, 138, 0.34)' : 'rgba(253, 230, 138, 0.78)';
+            mctx.beginPath();
+            mctx.arc(pt.x, pt.y, inDigitZone ? 2.4 : 3.2, 0, Math.PI * 2);
+            mctx.fill();
+          }
+        }
+      }
+
+      // Static cherry colons right above & below the halfway line of the digits
+      const topCherry = gridToXY(colonCol, cherryRowTop);
+      const botCherry = gridToXY(colonCol, cherryRowBot);
+      drawCherryPair(mctx, topCherry.x, topCherry.y, 1.15);
+      drawCherryPair(mctx, botCherry.x, botCherry.y, 1.15);
+
+      // Extra Pac-Man life-counter icons along the bottom arcade bar
+      const livesCount = 4;
+      const lifeStartX = 88;
+      const lifeY = 588;
+      for (let i = 0; i < livesCount; i++) {
+        drawLifePacman(mctx, lifeStartX + i * 56, lifeY, 17);
+      }
+    }
+
+    buildStaticMaze();
+
+    // ---------------------------------------------------------
+    // Digit target generator
+    // ---------------------------------------------------------
     function getDigitCells(slotIndex, char) {
-      const glyph = GLYPHS[char];
-      if (!glyph) return [];
-      const origin = SLOT_ORIGINS[slotIndex];
-      const spacingX = 52;
-      const spacingY = 54;
+      const def = SLOT_DEFS[slotIndex];
+      if (!char || char === ' ') return [];
+
       const cells = [];
+      if (def.cols === 1) {
+        // Leading '1' sits cleanly in its single column
+        for (let r = 0; r < 5; r++) {
+          const pt = gridToXY(def.originCol, def.originRow + r);
+          cells.push({ slotIndex, x: pt.x, y: pt.y });
+        }
+        return cells;
+      }
+
+      const glyph = GLYPHS_3X5[char];
+      if (!glyph) return [];
       for (let r = 0; r < 5; r++) {
         for (let c = 0; c < 3; c++) {
           if (glyph[r][c] === '1') {
-            cells.push({
-              x: origin.x + c * spacingX,
-              y: origin.y + r * spacingY
-            });
+            const pt = gridToXY(def.originCol + c, def.originRow + r);
+            cells.push({ slotIndex, x: pt.x, y: pt.y });
           }
         }
       }
@@ -247,7 +328,7 @@
         state,
         eyeX: 0,
         eyeY: 0,
-        eyeTimer: 0.6 + Math.random() * 2.2,
+        eyeTimer: 0.5 + Math.random() * 2.2,
         phase: Math.random() * Math.PI * 2
       };
     }
@@ -264,13 +345,17 @@
     let pacmanLap = null;
 
     function buildLapWaypoints() {
+      const left = GRID_START_X;
+      const right = GRID_START_X + (GRID_COLS - 1) * STEP_X;
+      const top = GRID_START_Y;
+      const bottom = GRID_START_Y + (GRID_ROWS - 1) * STEP_Y;
       return [
-        { x: -40, y: LAP_BOTTOM },
-        { x: LAP_LEFT, y: LAP_BOTTOM },
-        { x: LAP_LEFT, y: LAP_TOP },
-        { x: LAP_RIGHT, y: LAP_TOP },
-        { x: LAP_RIGHT, y: LAP_BOTTOM },
-        { x: W + 40, y: LAP_BOTTOM }
+        { x: -45, y: bottom },
+        { x: left, y: bottom },
+        { x: left, y: top },
+        { x: right, y: top },
+        { x: right, y: bottom },
+        { x: LOGICAL_W + 45, y: bottom }
       ];
     }
 
@@ -304,7 +389,7 @@
       for (let s = 0; s < 4; s++) {
         const cells = getDigitCells(s, digits[s]);
         for (let i = 0; i < cells.length; i++) {
-          nextTargets.push({ slotIndex: s, x: cells[i].x, y: cells[i].y });
+          nextTargets.push(cells[i]);
         }
       }
 
@@ -344,7 +429,7 @@
           updated.push(g);
         } else {
           const fromLeft = t.slotIndex < 2;
-          const startX = fromLeft ? -CELL : W + CELL;
+          const startX = fromLeft ? -STEP_X : LOGICAL_W + STEP_X;
           const g = createGhost('g_in_' + i + '_' + Math.random(), t.slotIndex, startX, t.y, t.x, t.y, 'entering');
           updated.push(g);
         }
@@ -356,7 +441,7 @@
           const toLeft = ghost.slotIndex < 2;
           ghost.startX = ghost.x;
           ghost.startY = ghost.y;
-          ghost.tx = toLeft ? -CELL * 1.4 : W + CELL * 1.4;
+          ghost.tx = toLeft ? -STEP_X * 1.5 : LOGICAL_W + STEP_X * 1.5;
           ghost.ty = ghost.y;
           ghost.state = 'exiting';
           updated.push(ghost);
@@ -397,16 +482,12 @@
       const blinkPhase = Math.floor(globalTime * 8) % 2 === 0;
       const nearEnd = transitionTimer > 0 && transitionTimer < 2.2;
 
-      let fill = SLOT_COLORS[g.slotIndex];
+      let fill = SLOT_DEFS[g.slotIndex].color;
       if (inTransition) {
-        if (nearEnd) {
-          fill = blinkPhase ? '#2563eb' : '#f8fafc';
-        } else {
-          fill = '#2563eb';
-        }
+        fill = nearEnd ? (blinkPhase ? '#2563eb' : '#f8fafc') : '#2563eb';
       }
 
-      const px = 4;
+      const px = 3.6;
       const cx = g.x;
       const cy = g.y;
       const wave = Math.floor(globalTime * 6 + g.phase) % 2;
@@ -432,27 +513,27 @@
       for (let r = 0; r < map.length; r++) {
         for (let c = 0; c < map[r].length; c++) {
           if (map[r][c] === 'X') {
-            ctx.fillRect(startX + c * px, startY + r * px, px, px);
+            ctx.fillRect(startX + c * px, startY + r * px, px + 0.4, px + 0.4);
           }
         }
       }
 
-      const eyeOffsetX = inTransition ? 0 : g.eyeX * 2.2;
-      const eyeOffsetY = inTransition ? 0 : g.eyeY * 2.2;
+      const eyeOffsetX = inTransition ? 0 : g.eyeX * 2.1;
+      const eyeOffsetY = inTransition ? 0 : g.eyeY * 2.1;
 
       const eyes = [
-        { x: cx - 8, y: cy - 4 },
-        { x: cx + 4, y: cy - 4 }
+        { x: cx - 7.5, y: cy - 4 },
+        { x: cx + 3.5, y: cy - 4 }
       ];
 
       for (let i = 0; i < eyes.length; i++) {
         const ex = eyes[i].x;
         const ey = eyes[i].y;
         ctx.fillStyle = inTransition ? '#fecaca' : '#ffffff';
-        ctx.fillRect(ex, ey, 8, 9);
+        ctx.fillRect(ex, ey, 7.5, 8.5);
 
         ctx.fillStyle = inTransition ? '#ef4444' : '#0f172a';
-        ctx.fillRect(ex + 2 + eyeOffsetX, ey + 2 + eyeOffsetY, 4, 5);
+        ctx.fillRect(ex + 2 + eyeOffsetX, ey + 2 + eyeOffsetY, 3.8, 4.5);
       }
     }
 
@@ -471,7 +552,7 @@
       const angle = Math.atan2(b.y - a.y, b.x - a.x);
 
       const mouth = 0.12 + Math.abs(Math.sin(globalTime * 14)) * 0.24;
-      const radius = 24;
+      const radius = 22;
 
       ctx.save();
       ctx.translate(x, y);
@@ -561,7 +642,15 @@
 
       update(dt);
 
-      // Single fast blit of the pre-baked static maze + dots
+      // Clear full viewport (black letterbox/pillarbox bars)
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#020205';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Apply locked aspect-ratio transform
+      ctx.setTransform(view.scale, 0, 0, view.scale, view.offsetX, view.offsetY);
+
+      // Single fast blit of pre-baked static maze, dots, cherries & life bar
       ctx.drawImage(mazeCanvas, 0, 0);
 
       for (let i = 0; i < ghosts.length; i++) {
@@ -570,12 +659,13 @@
 
       drawPacmanLap();
 
+      // AM/PM readout inside the bottom bar on the right
       const info = getTimeInfo();
       ctx.fillStyle = '#93c5fd';
-      ctx.font = 'bold 20px "Courier New", Courier, monospace';
+      ctx.font = 'bold 22px "Courier New", Courier, monospace';
       ctx.textAlign = 'right';
-      ctx.textBaseline = 'top';
-      ctx.fillText(info.ampm, W - 24, 18);
+      ctx.textBaseline = 'middle';
+      ctx.fillText(info.ampm, LOGICAL_W - 60, 588);
 
       requestAnimationFrame(loop);
     }
